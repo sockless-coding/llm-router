@@ -8,6 +8,8 @@ namespace LR.Application.Pages.Api;
 /// <summary>
 /// Endpoint filter gating the protocol API route groups (OpenAI, Responses, Claude, Ollama)
 /// behind API-key authentication when <see cref="GatewaySettings.RequireApiKey"/> is enabled.
+/// A valid key's model scoping applies whether or not keys are required — otherwise a scoped key
+/// would see (and route to) every model whenever authentication happens to be switched off.
 /// Accepts the key via either "Authorization: Bearer &lt;key&gt;" or "x-api-key: &lt;key&gt;" —
 /// both conventions are accepted on every protocol surface rather than special-cased per protocol,
 /// since real-world clients for any of these APIs send one or the other.
@@ -27,9 +29,6 @@ public class ApiKeyAuthFilter : IEndpointFilter
 
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        if (!_settings.CurrentValue.RequireApiKey)
-            return await next(context);
-
         var httpContext = context.HttpContext;
         var rawKey = ExtractRawKey(httpContext.Request);
 
@@ -38,6 +37,11 @@ public class ApiKeyAuthFilter : IEndpointFilter
 
         if (apiKey is null)
         {
+            // Keys optional: an absent or unrecognised key (clients often send a placeholder like
+            // "sk-xxx") is served unscoped rather than rejected.
+            if (!_settings.CurrentValue.RequireApiKey)
+                return await next(context);
+
             httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Results.Json(new
             {

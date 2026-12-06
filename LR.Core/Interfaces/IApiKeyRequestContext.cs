@@ -10,9 +10,10 @@ namespace LR.Core.Interfaces;
 public interface IApiKeyRequestContext
 {
     /// <summary>
-    /// The API key that authenticated the current request. Null when API-key auth is disabled
-    /// (<c>GatewaySettings.RequireApiKey == false</c>) or the request didn't go through the filter
-    /// (e.g. it's not a protocol endpoint) — in both cases every model is considered allowed.
+    /// The API key presented with the current request, if it is valid. Null when no valid key was
+    /// sent while API-key auth is optional (<c>GatewaySettings.RequireApiKey == false</c>), or the
+    /// request didn't go through the filter (e.g. it's not a protocol endpoint) — in both cases
+    /// every model is considered allowed.
     /// </summary>
     ApiKey? CurrentKey { get; set; }
 
