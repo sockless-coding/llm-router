@@ -17,6 +17,7 @@ public class DashboardModel : PageModel
     private readonly LRDbContext _context;
     private readonly IServerConcurrencyLimiter _concurrencyLimiter;
     private readonly GatewaySettings _settings;
+    private readonly SetupProgressService _setupProgress;
 
     public IReadOnlyList<ServerInstance> Servers { get; set; } = new List<ServerInstance>();
 
@@ -47,14 +48,22 @@ public class DashboardModel : PageModel
 
     public IReadOnlyList<ApiRequestLog> RecentRequests { get; set; } = new List<ApiRequestLog>();
 
+    /// <summary>Getting-started progress; the dashboard shows the checklist until it's complete.</summary>
+    public SetupProgress Setup { get; set; } = SetupProgress.Evaluate(new SetupFacts(false, false, false, false, false, false, false));
+
+    /// <summary>The checklist was hidden in this browser (cookie <see cref="Shared.SetupGuide.DismissCookie"/>).</summary>
+    public bool SetupDismissed { get; set; }
+
     public DashboardModel(
         IServerManager serverManager,
         IStatisticsService stats,
         IApiRequestLogger requestLogger,
         LRDbContext context,
         IServerConcurrencyLimiter concurrencyLimiter,
-        GatewaySettings settings)
+        GatewaySettings settings,
+        SetupProgressService setupProgress)
     {
+        _setupProgress = setupProgress;
         _serverManager = serverManager;
         _stats = stats;
         _requestLogger = requestLogger;
@@ -102,5 +111,8 @@ public class DashboardModel : PageModel
 
         var (logs, _) = await _requestLogger.GetRecentLogsAsync(6, from: from);
         RecentRequests = logs;
+
+        Setup = await _setupProgress.GetAsync();
+        SetupDismissed = Request.Cookies.ContainsKey(Shared.SetupGuide.DismissCookie);
     }
 }

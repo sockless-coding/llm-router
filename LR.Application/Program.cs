@@ -66,6 +66,7 @@ builder.Services.AddSingleton<ProviderRegistry>();
 builder.Services.AddScoped<IServerManager, ServerManager>();
 builder.Services.AddScoped<IPresetManager, PresetManager>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<SetupProgressService>();
 builder.Services.AddScoped<IApiKeyUsageService, ApiKeyUsageService>();
 builder.Services.AddScoped<IRoutingEngine, RoutingEngine>();
 

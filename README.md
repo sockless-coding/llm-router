@@ -228,6 +228,8 @@ curl http://localhost:5053/v1/systemone -H "Content-Type: application/json" -d '
 ```
 
 **Playground → Decide** builds the same requests interactively: write the state (as text, or as JSON with *State is JSON*), add questions, or load the example above, and see each answer's probabilities. You can also edit the request as raw JSON.
+- **Connect a Client** — copy-paste setup for curl, the OpenAI SDKs, Claude Code / Anthropic clients and Ollama clients, filled in with this router's API address, auth mode and preset names.
+- **Getting started and help** — until the router has served its first request, the Dashboard shows a checklist of the setup steps in order (engine → model → server → preset → start → first request), and empty pages say which step comes first. The **?** button in the top bar opens a short explanation of the current page.
 - **Request Log** — browse and filter logged API requests by protocol and time range.
 - **Settings** — app-level configuration, including the model library's root folder and Hugging Face API token.
 

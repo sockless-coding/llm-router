@@ -1,0 +1,166 @@
+@model string
+@{
+    const string Readme = "https://github.com/sockless-coding/llm-router#";
+    var h = "text-xs font-semibold uppercase tracking-wider text-text-secondary mt-4 mb-1.5";
+    var ul = "list-disc pl-5 space-y-1 text-sm text-text-primary";
+    var a = "text-neon-cyan hover:underline";
+}
+@* Body of the help drawer, one section per HelpTopic (see _Layout). Keep each short: what the page is for, how to use it, gotchas. *@
+@switch (Model)
+{
+    case "dashboard":
+        <p class="text-sm">An overview of your servers, their live load, and the last 24 hours of traffic.</p>
+        <h3 class="@h">How the pieces fit</h3>
+        <ol class="list-decimal pl-5 space-y-1 text-sm">
+            <li><a class="@a" href="/Features/Engines/Index">Engine</a>: an installed inference program (llama.cpp, vLLM, …).</li>
+            <li><a class="@a" href="/Features/Models/Index">Model</a>: weights on disk, in the model library.</li>
+            <li><a class="@a" href="/Features/Servers/Index">Server</a>: one backend process running an engine.</li>
+            <li><a class="@a" href="/Features/Presets/Index">Preset</a>: a server + model + launch settings. Its name is the model id clients send.</li>
+            <li><a class="@a" href="/Features/Connect/Index">Clients</a> call the router; it starts the right server and forwards the request.</li>
+        </ol>
+        <p class="text-sm mt-3">While setup is incomplete, a <strong>Get started</strong> checklist at the top of the dashboard walks through these in order.</p>
+        break;
+
+    case "servers":
+        <p class="text-sm">A server is one backend process: a llama.cpp, Strata, vLLM, TensorFold or stable-diffusion.cpp instance, on this machine or on a remote agent.</p>
+        <h3 class="@h">How to</h3>
+        <ul class="@ul">
+            <li>Create a server, pick its engine, and bind it to an install from the Engines page (or type an install folder).</li>
+            <li>Add one or more presets to it. The server runs one preset at a time and swaps when a request asks for another.</li>
+            <li>Start it here, or let the first request for one of its presets start it.</li>
+        </ul>
+        <h3 class="@h">Tips</h3>
+        <ul class="@ul">
+            <li><strong>Memory group</strong>: servers that share a GPU go in the same group, with a VRAM budget; idle ones are stopped to make room.</li>
+            <li><strong>Idle unload</strong> frees the GPU after N minutes without requests.</li>
+            <li>If a server ends in <em>Error</em>, its detail page shows the log tail and the startup failure.</li>
+        </ul>
+        break;
+
+    case "agents":
+        <p class="text-sm">An agent is a small service on another machine that runs servers for this router. Engines and models are installed on its own disk, and it updates itself.</p>
+        <h3 class="@h">How to</h3>
+        <ul class="@ul">
+            <li>Check the router URL shown here: the other machine must be able to reach it (not <code>localhost</code>).</li>
+            <li>Copy the install command for Linux or Windows and run it there as root / elevated.</li>
+            <li>Once connected, create servers on it from the Servers page by picking the agent.</li>
+        </ul>
+        <p class="text-sm mt-3"><a class="@a" href="@(Readme)remote-agents" target="_blank" rel="noopener">More in the README →</a></p>
+        break;
+
+    case "models":
+        <p class="text-sm">The model library: GGUF and safetensors files and Hugging Face checkpoint folders the router knows about.</p>
+        <h3 class="@h">How to</h3>
+        <ul class="@ul">
+            <li><strong>Hugging Face</strong>: search and download, with live progress. Split GGUFs download as one entry.</li>
+            <li><strong>Import</strong> a file or folder you already have, or <strong>Scan</strong> the library root for files that aren't registered yet.</li>
+            <li>Each model is badged with the engines that can run it; preset model pickers only offer fitting ones.</li>
+        </ul>
+        <h3 class="@h">Choosing a size</h3>
+        <ul class="@ul">
+            <li>A model must fit in VRAM along with its context (KV cache). Leave a few GB of headroom.</li>
+            <li>For GGUF, <code>Q4_K_M</code> is a good default quality/size trade-off; <code>Q8_0</code> is close to lossless but twice as big.</li>
+            <li>See your GPUs' VRAM on <a class="@a" href="/Features/Devices/Index">Devices</a>. Gated models need a Hugging Face token in <a class="@a" href="/Features/Settings/Index">Settings</a>.</li>
+        </ul>
+        break;
+
+    case "engines":
+        <p class="text-sm">Install, build and update inference engines. Servers bind to an install here, so they always know which version they run.</p>
+        <h3 class="@h">Which one?</h3>
+        <ul class="@ul">
+            <li><strong>llama.cpp</strong>: the default. GGUF models; CPU, CUDA, Vulkan, SYCL, HIP, Metal. Start here.</li>
+            <li><strong>vLLM</strong>: Hugging Face checkpoints with heavy batching. Linux / WSL (NVIDIA) or Docker (Intel XPU).</li>
+            <li><strong>TensorFold</strong>: checkpoints with speculative decoding and prompt cache.</li>
+            <li><strong>Strata</strong>: very large MoE models on consumer GPUs.</li>
+            <li><strong>stable-diffusion.cpp</strong>: image and video generation.</li>
+        </ul>
+        <h3 class="@h">Picking a backend</h3>
+        <ul class="@ul">
+            <li>NVIDIA: CUDA. AMD: HIP/ROCm or Vulkan. Intel Arc: SYCL or Vulkan. No GPU: CPU.</li>
+            <li>Vulkan works on most GPUs and is a safe fallback when the vendor build fails.</li>
+            <li><a class="@a" href="/Features/Devices/Index">Devices</a> lists the compute APIs likely to work on each GPU here.</li>
+        </ul>
+        <p class="text-sm mt-3"><a class="@a" href="@(Readme)supported-engines" target="_blank" rel="noopener">Engine details in the README →</a></p>
+        break;
+
+    case "presets":
+        <p class="text-sm">A preset is a launch configuration for a server: model, context size, GPU layers, sampling, and engine-specific options. Clients ask for it by name.</p>
+        <h3 class="@h">Good first settings (llama.cpp)</h3>
+        <ul class="@ul">
+            <li><strong>Model</strong>: pick it from the library so the path and metadata stay in sync.</li>
+            <li><strong>Context size</strong>: start with 8K–32K; bigger costs VRAM for the KV cache.</li>
+            <li><strong>GPU layers</strong>: all layers (e.g. 999) when the model fits; fewer to spill the rest to CPU.</li>
+            <li>Leave sampling blank to use the model's own defaults.</li>
+        </ul>
+        <h3 class="@h">Routing features</h3>
+        <ul class="@ul">
+            <li><strong>Aliases</strong>: extra names (with <code>*</code> wildcards, e.g. <code>gpt-4o</code>, <code>claude-*</code>) for clients with hard-coded model ids.</li>
+            <li><strong>Fallback preset</strong>: serves when this preset's server is down, or takes overflow when it's busy.</li>
+            <li>Test a preset in the <a class="@a" href="/Features/Playground/Index">Playground</a>; it shows tokens/s and time to first token.</li>
+        </ul>
+        break;
+
+    case "devices":
+        <p class="text-sm">GPUs and NPUs on this machine, their VRAM, and the compute APIs likely to work on them. Use it to pick an engine build and size models.</p>
+        <ul class="@ul mt-3">
+            <li>Disable a device in Windows when it shouldn't be used for AI work.</li>
+            <li>Remote agents report their own hardware on their Agents detail page.</li>
+        </ul>
+        break;
+
+    case "playground":
+        <p class="text-sm">Chat with any preset and see per-reply performance: time to first token, prompt/generation tokens per second, cache hits and draft acceptance.</p>
+        <h3 class="@h">Benchmarking</h3>
+        <ul class="@ul">
+            <li>Tag runs with a label (e.g. <code>fa=on ub=1024</code>) and use <em>Repeat ×N</em> to average out noise.</li>
+            <li><strong>Run history</strong> groups runs by preset, label and launch settings, so editing a preset starts a new group.</li>
+            <li>Decision presets open <strong>Decide</strong>; image/video presets open <strong>Generate</strong>.</li>
+        </ul>
+        break;
+
+    case "requestlog":
+        <p class="text-sm">Every API request the router handled, with protocol, preset, server, tokens and timings. Filter by protocol and time range; open one for its payloads.</p>
+        <ul class="@ul mt-3">
+            <li>Full payloads are only kept when <code>Gateway:LogFullPayloads</code> is on.</li>
+            <li>Retention and logging are set in <a class="@a" href="/Features/Settings/Index">Settings</a>.</li>
+        </ul>
+        break;
+
+    case "stats":
+        <p class="text-sm">Throughput, latency, token and context-usage charts across all servers, plus per-key usage.</p>
+        break;
+
+    case "apikeys":
+        <p class="text-sm">Keys for clients calling the router's API. A key can be limited to some presets, so a client only sees and uses those.</p>
+        <ul class="@ul mt-3">
+            <li>Keys are only enforced once <em>Require API key</em> is on in <a class="@a" href="/Features/Settings/Index">Settings</a>. Until then a valid key still scopes which presets a client sees.</li>
+            <li>Clients send the key as <code>Authorization: Bearer …</code> or <code>x-api-key</code>.</li>
+            <li>The full key is only shown once, when created.</li>
+        </ul>
+        break;
+
+    case "settings":
+        <p class="text-sm">App-level settings: updates, request logging, the API gateway (auth, queueing), the model library root and Hugging Face token.</p>
+        <ul class="@ul mt-3">
+            <li>Ports and enabled protocols live in <code>appsettings.json</code> and need a restart.</li>
+            <li>Turn on <em>Require API key</em> before exposing the routing port to other machines.</li>
+        </ul>
+        <p class="text-sm mt-3"><a class="@a" href="@(Readme)configuration" target="_blank" rel="noopener">Configuration in the README →</a></p>
+        break;
+
+    case "connect":
+        <p class="text-sm">Copy-paste setup for clients, filled in with this router's address, auth mode and preset names.</p>
+        <ul class="@ul mt-3">
+            <li>The model id a client sends is a preset name or alias.</li>
+            <li>Clients with hard-coded model ids (e.g. <code>gpt-4o</code>, <code>claude-sonnet-…</code>) work if a preset has a matching alias.</li>
+            <li>The first request to a stopped preset waits for its server to start; later ones are fast.</li>
+        </ul>
+        break;
+
+    default:
+        <p class="text-sm">No help for this page yet. The <a class="@a" href="/">Dashboard</a> help explains how engines, models, servers and presets fit together.</p>
+        break;
+}
+<p class="text-xs text-text-secondary mt-6 pt-3 border-t border-gray-700/40">
+    Full documentation: <a class="@a" href="https://github.com/sockless-coding/llm-router#readme" target="_blank" rel="noopener">README on GitHub</a>
+</p>

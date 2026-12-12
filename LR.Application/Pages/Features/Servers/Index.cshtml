@@ -1,6 +1,7 @@
 @page
 @using LR.Application.Pages.Features.Servers
 @model ServersListModel
+@inject LR.Core.Services.SetupProgressService SetupProgress
 @{
     ViewData["Title"] = "Servers";
 }
@@ -28,7 +29,18 @@
         <tbody id="server-list">
             @if (!Model.Servers.Any())
             {
-                <tr><td colspan="5" class="px-6 py-12 text-center text-text-secondary">No servers yet. Create one to get started.</td></tr>
+                var setup = await SetupProgress.GetAsync();
+                <tr><td colspan="5" class="px-6 py-12 text-center text-text-secondary">
+                    No servers yet. A server is one backend process (llama.cpp, vLLM, …) that runs your presets.
+                    @if (!setup.IsDone(LR.Core.Services.SetupStepKey.Engine))
+                    {
+                        <div><partial name="~/Shared/_PrerequisiteHint.cshtml" model="LR.Core.Services.SetupStepKey.Engine" /></div>
+                    }
+                    else
+                    {
+                        <div class="mt-2"><a href="/Features/Servers/Create" class="text-neon-cyan hover:underline">Create one to get started →</a></div>
+                    }
+                </td></tr>
             }
             else
             {

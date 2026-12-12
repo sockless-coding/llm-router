@@ -71,6 +71,14 @@
     bool isPlayground = path.StartsWith("/Features/Playground");
     bool isApiKeys = path.StartsWith("/Features/ApiKeys");
     bool isSettings = path.StartsWith("/Features/Settings");
+    bool isConnect = path.StartsWith("/Features/Connect");
+
+    // Topic for the top bar's help drawer (Shared/_HelpPanel.cshtml); a page can override it with ViewData["HelpTopic"].
+    string helpTopic = ViewData["HelpTopic"] as string
+        ?? (isDashboard ? "dashboard" : isServers ? "servers" : isAgents ? "agents" : isModels ? "models"
+            : isEngines ? "engines" : isPresets ? "presets" : isDevices ? "devices" : isPlayground ? "playground"
+            : isRequestLog ? "requestlog" : isStats ? "stats" : isApiKeys ? "apikeys" : isSettings ? "settings"
+            : isConnect ? "connect" : "");
     string activeStyle = @"color: var(--neon-cyan); background-color: color-mix(in srgb, var(--neon-cyan) 10%, transparent); border-left-color: var(--neon-cyan)";
     string inactiveStyle = @"color: var(--text-secondary)";
     string activeClasses = "border-l-2 font-semibold ";
@@ -129,6 +137,11 @@
                 </a>
 
                 <div class="pt-2 mt-2 border-t" style="border-color: color-mix(in srgb, var(--neon-cyan) 10%, transparent)">
+                    <a href="/Features/Connect/Index" aria-current="@(isConnect ? "page" : null)" class="@(isConnect ? activeClasses : inactiveClasses) flex items-center gap-3 px-3 py-2 rounded-lg transition-all" style="@(isConnect ? activeStyle : inactiveStyle)">
+                        <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
+                        <span class="text-sm font-medium">Connect a Client</span>
+                    </a>
+
                     <a href="/Features/ApiKeys/Index" aria-current="@(isApiKeys ? "page" : null)" class="@(isApiKeys ? activeClasses : inactiveClasses) flex items-center gap-3 px-3 py-2 rounded-lg transition-all" style="@(isApiKeys ? activeStyle : inactiveStyle)">
                         <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" /></svg>
                         <span class="text-sm font-medium">API Keys</span>
@@ -176,6 +189,12 @@
             <header style="background-color: var(--bg-surface); border-bottom: 1px solid color-mix(in srgb, var(--neon-cyan) 10%, transparent)" class="h-16 px-6 flex items-center justify-between shrink-0">
                 <h2 style="color: var(--text-primary)" class="text-xl font-semibold">@ViewData["Title"]</h2>
                 <div class="flex items-center gap-4">
+                    <button id="helpToggle" type="button" aria-controls="helpDrawer" aria-expanded="false"
+                            title="Help for this page" onclick="toggleHelp()"
+                            class="w-8 h-8 rounded-full border text-sm font-bold transition-all hover:text-neon-cyan"
+                            style="color: var(--text-secondary); border-color: color-mix(in srgb, var(--neon-cyan) 25%, transparent)">
+                        ?<span class="sr-only">Help for this page</span>
+                    </button>
                     <!-- Status indicator -->
                     <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border" style="background-color: color-mix(in srgb, var(--neon-green) 10%, transparent); color: var(--neon-green); border-color: color-mix(in srgb, var(--neon-green) 20%, transparent)">
                         <span class="w-2 h-2 rounded-full animate-pulse" style="background-color: var(--neon-green)" aria-hidden="true"></span>
@@ -183,6 +202,17 @@
                     </span>
                 </div>
             </header>
+
+            <!-- Help drawer: short explanation of the current page, toggled by the ? button in the top bar -->
+            <aside id="helpDrawer" role="complementary" aria-labelledby="helpDrawerTitle" hidden
+                   class="fixed top-16 right-0 bottom-0 w-96 max-w-full z-40 overflow-y-auto p-5 shadow-2xl"
+                   style="background-color: var(--bg-surface); border-left: 1px solid color-mix(in srgb, var(--neon-cyan) 20%, transparent)">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 id="helpDrawerTitle" class="text-base font-semibold text-neon-cyan">Help: @ViewData["Title"]</h2>
+                    <button type="button" onclick="toggleHelp(false)" class="text-text-secondary hover:text-neon-cyan text-sm" aria-label="Close help">✕</button>
+                </div>
+                <partial name="~/Shared/_HelpPanel.cshtml" model="helpTopic" />
+            </aside>
 
             <!-- Page Content (the only region that scrolls) -->
             <div id="main-content" class="flex-1 overflow-y-auto p-6" tabindex="-1">
@@ -192,6 +222,25 @@
     </div>
 
     @await RenderSectionAsync("Scripts", required: false)
+
+    <script>
+        function toggleHelp(open) {
+            var drawer = document.getElementById('helpDrawer');
+            var btn = document.getElementById('helpToggle');
+            if (open === undefined) open = drawer.hidden;
+            drawer.hidden = !open;
+            btn.setAttribute('aria-expanded', String(open));
+            if (open) drawer.querySelector('button').focus(); else btn.focus();
+        }
+        // hx-boost re-runs body scripts on every navigation; bind the Escape handler only once.
+        if (!window.__helpEscapeBound) {
+            window.__helpEscapeBound = true;
+            document.addEventListener('keydown', function (e) {
+                var drawer = document.getElementById('helpDrawer');
+                if (e.key === 'Escape' && drawer && !drawer.hidden) toggleHelp(false);
+            });
+        }
+    </script>
 
     <script>
         // Sockless has no light variant (matches the site it's modeled on), so the
