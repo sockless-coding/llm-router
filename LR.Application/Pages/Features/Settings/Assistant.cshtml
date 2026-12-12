@@ -103,6 +103,48 @@
             API keys, tokens and secret-looking values are masked before anything is sent.
         </div>
 
+        <fieldset class="border-t border-gray-700/40 pt-5">
+            <legend class="sr-only">MCP server</legend>
+            <label class="flex items-start gap-3 cursor-pointer">
+                <input asp-for="McpEnabled" type="checkbox" class="mt-1" onchange="document.getElementById('mcpDetails').classList.toggle('hidden', !this.checked)" />
+                <span>
+                    <span class="block text-sm font-medium text-text-primary">Serve these tools to MCP clients</span>
+                    <span class="block text-xs text-text-secondary mt-0.5">
+                        Lets Claude Code and other MCP clients look up this router's setup and prepare changes, using their own model:
+                        you don't need to choose a provider above. Changes still come back as dashboard links that you review and save.
+                        Like the dashboard itself, anyone who can reach this port can use it.
+                    </span>
+                </span>
+            </label>
+
+            <div id="mcpDetails" class="@(Model.McpEnabled ? "" : "hidden") mt-4 space-y-3 text-sm">
+                @if (!Model.McpEnabled)
+                {
+                    <p class="text-xs text-yellow-300/90">Save to turn it on.</p>
+                }
+                <div>
+                    <p class="text-xs text-text-secondary mb-1">Endpoint (Streamable HTTP)</p>
+                    <code class="block text-xs bg-cyber-surface rounded-lg p-2 border border-gray-700/40 text-neon-cyan">@Model.McpUrl</code>
+                </div>
+                <div>
+                    <p class="text-xs text-text-secondary mb-1">Claude Code</p>
+                    <code class="block text-xs bg-cyber-surface rounded-lg p-2 border border-gray-700/40 whitespace-pre-wrap">claude mcp add --transport http llm-router @Model.McpUrl</code>
+                </div>
+                <div>
+                    <p class="text-xs text-text-secondary mb-1">Project <code>.mcp.json</code> (Claude Code) or a client that takes the same format</p>
+                    <pre class="text-xs bg-cyber-surface rounded-lg p-2 border border-gray-700/40 overflow-x-auto">{
+  "mcpServers": {
+    "llm-router": { "type": "http", "url": "@Model.McpUrl" }
+  }
+}</pre>
+                </div>
+                @if (Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]")
+                {
+                    <p class="text-xs text-text-secondary">From another machine, use this machine's name or LAN IP instead of localhost.</p>
+                }
+            </div>
+        </fieldset>
+
         <div class="flex flex-wrap items-center gap-3">
             <button type="submit" class="px-4 py-2 rounded-lg bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20 text-sm font-medium">Save</button>
             <button type="button" id="assistantTestBtn" onclick="assistantTest()" class="px-4 py-2 rounded-lg text-sm border border-gray-600/40 text-text-secondary hover:text-neon-cyan">Test saved settings</button>

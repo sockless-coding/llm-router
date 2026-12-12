@@ -233,6 +233,9 @@ namespace LR.Core.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("McpEnabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Model")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");

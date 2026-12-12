@@ -28,7 +28,8 @@ public class AssistantSettingsService
 
     /// <param name="apiKey">New key; null keeps the stored one.</param>
     /// <param name="clearApiKey">Remove the stored key.</param>
-    public async Task SaveAsync(AssistantProvider provider, string? baseUrl, string? model, string? apiKey, bool clearApiKey, CancellationToken ct = default)
+    /// <param name="mcpEnabled">Serve the tools over MCP at /mcp.</param>
+    public async Task SaveAsync(AssistantProvider provider, string? baseUrl, string? model, string? apiKey, bool clearApiKey, bool mcpEnabled, CancellationToken ct = default)
     {
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<LRDbContext>();
@@ -43,6 +44,7 @@ public class AssistantSettingsService
         settings.Provider = provider;
         settings.BaseUrl = Blank(baseUrl)?.TrimEnd('/');
         settings.Model = Blank(model);
+        settings.McpEnabled = mcpEnabled;
         if (clearApiKey)
             settings.ApiKey = null;
         else if (Blank(apiKey) is { } key)

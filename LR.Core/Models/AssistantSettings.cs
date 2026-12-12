@@ -49,4 +49,10 @@ public class AssistantSettings
     /// <summary>API key for the external provider. Never shown again once saved.</summary>
     [MaxLength(1024)]
     public string? ApiKey { get; set; }
+
+    /// <summary>
+    /// Serve the assistant's tools to external MCP clients (Claude Code, …) at <c>/mcp</c> on the
+    /// dashboard port. Off by default; independent of <see cref="Provider"/>.
+    /// </summary>
+    public bool McpEnabled { get; set; }
 }

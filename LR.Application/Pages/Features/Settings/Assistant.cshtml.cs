@@ -30,6 +30,10 @@ public class AssistantModel : PageModel
     [BindProperty] public string? PresetName { get; set; }
     [BindProperty] public string? ApiKey { get; set; }
     [BindProperty] public bool ClearApiKey { get; set; }
+    [BindProperty] public bool McpEnabled { get; set; }
+
+    /// <summary>The MCP endpoint's URL as this browser reaches the dashboard.</summary>
+    public string McpUrl => $"{Request.Scheme}://{Request.Host}{LR.Application.Assistant.AssistantMcp.Path}";
 
     public bool HasApiKey { get; private set; }
     public IReadOnlyList<string> ChatPresets { get; private set; } = [];
@@ -43,6 +47,7 @@ public class AssistantModel : PageModel
         ModelName = s.Provider == AssistantProvider.RouterPreset ? null : s.Model;
         PresetName = s.Provider == AssistantProvider.RouterPreset ? s.Model : null;
         HasApiKey = !string.IsNullOrEmpty(s.ApiKey);
+        McpEnabled = s.McpEnabled;
         LoadPresets();
     }
 
@@ -64,7 +69,7 @@ public class AssistantModel : PageModel
         }
 
         var baseUrl = Provider == AssistantProvider.RouterPreset ? null : BaseUrl;
-        await _settings.SaveAsync(Provider, baseUrl, model, ApiKey, ClearApiKey);
+        await _settings.SaveAsync(Provider, baseUrl, model, ApiKey, ClearApiKey, McpEnabled);
         TempData["AssistantSaved"] = "Saved.";
         return RedirectToPage();
     }

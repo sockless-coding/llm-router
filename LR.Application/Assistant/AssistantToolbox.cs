@@ -62,6 +62,19 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
 
     public List<AssistantDraft> Proposals { get; } = [];
 
+    /// <summary>
+    /// Set when the tools are served over MCP: proposal links become absolute (this dashboard's
+    /// scheme and host) and the result tells the calling model to hand the link to the user,
+    /// since there is no in-dashboard card to show it.
+    /// </summary>
+    public string? McpLinkBase { get; set; }
+
+    private string ProposalUrl(AssistantDraft draft) => (McpLinkBase ?? "") + draft.Url;
+
+    private string ProposalNote(string extra) => McpLinkBase is null
+        ? "Shown to the user as a card with a 'Review & apply' link. Tell them briefly what it changes; don't repeat the URL." + extra
+        : "Nothing is saved yet. Give the user this url: it opens the LLM Router dashboard form filled in, and they save it there." + extra;
+
     public static IReadOnlyList<AssistantToolDefinition> Definitions { get; } =
     [
         Tool("get_setup_status", "Which getting-started steps are done (engine installed, model added, server, preset, running, first request, API keys) and which comes next."),
@@ -86,14 +99,14 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
         Tool("read_docs", "The router's README. Without a section, lists its headings; with one, returns that section's text.",
             ("section", "string", "Heading (or part of one) to read, e.g. 'vLLM servers' or 'Remote agents'.", false)),
         Tool("propose_preset_change",
-            "Propose creating a preset, or changing an existing one. Nothing is saved: the user gets a link to the preset form with your values filled in, reviews it, and saves it themselves. " +
+            "Propose creating a preset, or changing an existing one. Nothing is saved: this returns a link to the dashboard's preset form with your values filled in; the user reviews it and saves it themselves. Proposals expire after 2 hours. " +
             "To edit, pass 'preset'. To create, pass 'server' and include Name in changes (and ModelId from list_models, or ModelPath). Call describe_preset_fields first if unsure of a field name.",
             ("preset", "string", "Existing preset name or id to edit. Omit to create a new preset.", false),
             ("server", "string", "Server name or id the new preset belongs to (required when creating).", false),
             ("changes", "object", "Field name → value, e.g. {\"ContextSize\": 32768, \"GpuLayers\": 999}. null clears a field.", true),
             ("summary", "string", "One sentence for the user: what this does and why.", true)),
         Tool("propose_server",
-            "Propose creating a server. Nothing is saved: the user gets a link to the server form filled in, and creates it themselves. Bind it to a Ready install from list_engine_installs when one exists.",
+            "Propose creating a server. Nothing is saved: this returns a link to the dashboard's server form filled in; the user creates it themselves. Bind it to a Ready install from list_engine_installs when one exists.",
             ("name", "string", "Server name.", true),
             ("engine", "string", "LlamaCpp, Strata, Vllm, TensorFold or StableDiffusionCpp.", true),
             ("engine_build_id", "string", "Id of a Ready engine install to bind to.", false),
@@ -418,10 +431,10 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
         return new
         {
             draft_id = draft.Id,
-            url = draft.Url,
+            url = ProposalUrl(draft),
             changes = shown,
             ignored = errors,
-            note = "Shown to the user as a card with a 'Review & apply' link. Tell them briefly what it changes; don't repeat the URL.",
+            note = ProposalNote(""),
         };
     }
 
@@ -467,9 +480,9 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
         return new
         {
             draft_id = draft.Id,
-            url = draft.Url,
+            url = ProposalUrl(draft),
             changes,
-            note = "Shown to the user as a card with a 'Review & apply' link. A preset can be proposed for it once the user has created it.",
+            note = ProposalNote(" A preset can be proposed for it once the user has created it."),
         };
     }
 

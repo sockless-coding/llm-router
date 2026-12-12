@@ -75,6 +75,7 @@ builder.Services.AddSingleton<AssistantSettingsService>();
 builder.Services.AddSingleton<LR.Application.Assistant.AssistantDraftStore>();
 builder.Services.AddScoped<LR.Application.Assistant.AssistantToolbox>();
 builder.Services.AddScoped<LR.Application.Assistant.AssistantService>();
+LR.Application.Assistant.AssistantMcp.AddAssistantMcp(builder.Services);
 builder.Services.AddScoped<IApiKeyUsageService, ApiKeyUsageService>();
 builder.Services.AddScoped<IRoutingEngine, RoutingEngine>();
 
@@ -390,6 +391,8 @@ app.MapPlaygroundEndpoints();
 
 // Configuration assistant drawer — admin-only, like the Playground
 LR.Application.Assistant.AssistantEndpoints.MapAssistantEndpoints(app);
+// The same tools for external MCP clients (Claude Code, …) at /mcp — opt-in, dashboard port only
+LR.Application.Assistant.AssistantMcp.MapAssistantMcp(app);
 
 // Map stats API endpoints (Razor Pages return JSON via JsonResult)
 // These are accessible at /api/stats/* routes
