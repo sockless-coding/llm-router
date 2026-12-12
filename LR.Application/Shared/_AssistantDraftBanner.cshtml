@@ -1,0 +1,27 @@
+@model LR.Application.Assistant.AssistantDraft
+@* Shown above a form opened from an assistant proposal: what was filled in, and that nothing is saved yet. *@
+<div class="bg-neon-cyan/5 border border-neon-cyan/30 rounded-xl p-4" role="status">
+    <p class="text-sm font-semibold text-neon-cyan">Filled in by the assistant: review, then save</p>
+    @if (!string.IsNullOrWhiteSpace(Model.Summary))
+    {
+        <p class="text-sm text-text-primary mt-1">@Model.Summary</p>
+    }
+    @if (Model.Changes.Count > 0)
+    {
+        <ul class="mt-2 space-y-0.5 text-xs font-mono">
+            @foreach (var c in Model.Changes)
+            {
+                <li>
+                    <span class="text-text-secondary">@c.Field:</span>
+                    @if (c.From is not null)
+                    {
+                        <span class="line-through text-text-secondary">@c.From</span>
+                        <span class="text-text-secondary" aria-hidden="true">→</span>
+                    }
+                    <span class="text-neon-green">@(c.To ?? "(cleared)")</span>
+                </li>
+            }
+        </ul>
+    }
+    <p class="text-xs text-text-secondary mt-2">Nothing has been saved. Check the values below and use the form's save button to apply them, or leave the page to discard.</p>
+</div>

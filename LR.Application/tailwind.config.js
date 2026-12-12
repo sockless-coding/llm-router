@@ -5,6 +5,7 @@ module.exports = {
     './Pages/**/*.cshtml',
     './Shared/**/*.cshtml',
     './_ViewImports.cshtml',
+    './wwwroot/js/**/*.js',
   ],
   theme: {
     extend: {

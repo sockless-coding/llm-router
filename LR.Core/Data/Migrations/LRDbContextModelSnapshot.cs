@@ -220,6 +220,31 @@ namespace LR.Core.Migrations
                     b.ToTable("ApiRequestLogs", (string)null);
                 });
 
+            modelBuilder.Entity("LR.Core.Models.AssistantSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ApiKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BaseUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Provider")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AssistantSettings", (string)null);
+                });
+
             modelBuilder.Entity("LR.Core.Models.BackendConfig", b =>
                 {
                     b.Property<Guid>("Id")

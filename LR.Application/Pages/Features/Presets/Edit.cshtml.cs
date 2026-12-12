@@ -30,7 +30,10 @@ public class PresetEditModel : PageModel, IPresetFormPageModel
         _templateVariableExtractor = templateVariableExtractor;
     }
 
-    public async Task<IActionResult> OnGetAsync([FromQuery] Guid Id)
+    /// <summary>The assistant proposal applied on top of the saved preset (<c>?draft=</c>), shown as a banner.</summary>
+    public LR.Application.Assistant.AssistantDraft? AssistantDraft { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync([FromQuery] Guid Id, [FromQuery] Guid? draft, [FromServices] LR.Application.Assistant.AssistantDraftStore drafts)
     {
         var preset = await _presetManager.GetByIdAsync(Id);
         if (preset is null)
@@ -43,6 +46,13 @@ public class PresetEditModel : PageModel, IPresetFormPageModel
         MmprojCandidates = Models.Where(m => ModelKindClassifier.Classify(m) == ModelType.Projector).ToList();
         PresetViewModelMapper.ToViewModel(preset, ViewModel);
         DetectedTemplateVariables = _templateVariableExtractor.Extract(preset.GgufChatTemplate);
+
+        if (drafts.Get(draft, LR.Application.Assistant.AssistantDraftKind.Preset) is { } proposal && proposal.TargetId == Id)
+        {
+            ViewModelPatcher.Apply(ViewModel, proposal.Values, out _,
+                [.. LR.Application.Assistant.AssistantToolbox.PresetSecretFields, nameof(PresetViewModel.ServerInstanceId)]);
+            AssistantDraft = proposal;
+        }
 
         return Page();
     }

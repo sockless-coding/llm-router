@@ -25,6 +25,11 @@
             </div>
         }
 
+        @if (Model.AssistantDraft is { } assistantDraft)
+        {
+            <partial name="~/Shared/_AssistantDraftBanner.cshtml" model="assistantDraft" />
+        }
+
         <partial name="_PresetForm" model="Model" />
 
         <!-- ==================== ACTIONS ==================== -->

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.20.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
       <PrivateAssets>all</PrivateAssets>
@@ -19,6 +20,11 @@
   <ItemGroup>
     <None Include="Tools\sycl-keepalive\sycl-keepalive.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Tools\sycl-keepalive\keepalive.cpp" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <!-- The README, read by the configuration assistant's read_docs tool (Assistant/ReadmeDocs.cs). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\README.md" LogicalName="README.md" Link="README.md" />
   </ItemGroup>
 
   <PropertyGroup>

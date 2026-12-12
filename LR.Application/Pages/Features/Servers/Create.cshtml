@@ -16,6 +16,10 @@
 }
 
 <div class="max-w-lg mx-auto">
+    @if (Model.AssistantDraft is { } assistantDraft)
+    {
+        <div class="mb-4"><partial name="~/Shared/_AssistantDraftBanner.cshtml" model="assistantDraft" /></div>
+    }
     <form method="post" hx-boost="false" class="bg-cyber-card rounded-xl p-6 border border-neon-cyan/10 space-y-5">
         @Html.AntiForgeryToken()
 

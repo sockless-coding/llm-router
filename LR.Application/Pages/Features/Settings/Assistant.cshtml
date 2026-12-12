@@ -1,0 +1,142 @@
+@page
+@using LR.Core.Models
+@model LR.Application.Pages.Features.Settings.AssistantModel
+@{
+    ViewData["Title"] = "AI Assistant";
+    ViewData["HelpTopic"] = "assistant";
+    var inp = "w-full text-sm rounded-lg px-3 py-2 border bg-cyber-surface text-text-primary border-gray-600/40 focus:border-neon-cyan/50";
+    var lbl = "block text-sm font-medium text-text-secondary mb-1";
+}
+
+<div class="max-w-3xl mx-auto">
+    <p class="text-text-secondary mb-6">
+        The assistant (the <strong>Assistant</strong> button in the top bar) answers questions about setting up the router,
+        looks up its servers, presets, models and hardware, and proposes changes as pre-filled forms that you review and save.
+        It never changes anything by itself.
+    </p>
+
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <p class="text-sm text-neon-green mb-4" role="status">@Model.StatusMessage</p>
+    }
+
+    <form method="post" hx-boost="false" class="bg-cyber-card rounded-xl p-6 border border-neon-cyan/10 space-y-5">
+        @Html.AntiForgeryToken()
+
+        <fieldset>
+            <legend class="@lbl">Who answers</legend>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                @foreach (var (value, title, desc) in new[]
+                {
+                    (AssistantProvider.Anthropic, "Anthropic Claude", "Best answers, works before any local model is set up. Needs an API key."),
+                    (AssistantProvider.OpenAiCompatible, "OpenAI-compatible API", "OpenAI, OpenRouter, another router, … Needs a base URL and model id."),
+                    (AssistantProvider.RouterPreset, "One of this router's presets", "Fully local. Needs a chat preset whose model handles tool calling well."),
+                    (AssistantProvider.Disabled, "Off", "Hide the assistant."),
+                })
+                {
+                    <label class="flex gap-3 p-3 rounded-lg border border-gray-600/30 cursor-pointer has-[:checked]:border-neon-cyan/50 has-[:checked]:bg-neon-cyan/5">
+                        <input type="radio" name="Provider" value="@value" checked="@(Model.Provider == value)" onchange="assistantProviderChanged()" class="mt-1" />
+                        <span>
+                            <span class="block text-sm font-medium text-text-primary">@title</span>
+                            <span class="block text-xs text-text-secondary">@desc</span>
+                        </span>
+                    </label>
+                }
+            </div>
+        </fieldset>
+
+        <div data-for="Anthropic OpenAiCompatible">
+            <label for="BaseUrl" class="@lbl">Base URL</label>
+            <input asp-for="BaseUrl" class="@inp" placeholder="https://api.openai.com/v1" />
+            <p class="text-xs text-text-secondary mt-1" data-for="Anthropic">Leave blank for the Anthropic API itself; set it only for a proxy or gateway.</p>
+            <p class="text-xs text-text-secondary mt-1" data-for="OpenAiCompatible">The API base that <code>/chat/completions</code> is appended to.</p>
+            <span asp-validation-for="BaseUrl" class="text-xs text-neon-red"></span>
+        </div>
+
+        <div data-for="Anthropic OpenAiCompatible">
+            <label for="ModelName" class="@lbl">Model</label>
+            <input asp-for="ModelName" class="@inp" placeholder="@AssistantSettings.DefaultAnthropicModel" />
+            <p class="text-xs text-text-secondary mt-1" data-for="Anthropic">Blank uses <code>@AssistantSettings.DefaultAnthropicModel</code>.</p>
+            <span asp-validation-for="ModelName" class="text-xs text-neon-red"></span>
+        </div>
+
+        <div data-for="Anthropic OpenAiCompatible">
+            <label for="ApiKey" class="@lbl">API key</label>
+            <input asp-for="ApiKey" type="password" autocomplete="off" class="@inp"
+                   placeholder="@(Model.HasApiKey ? "Saved. Leave blank to keep it" : "Paste the key")" />
+            @if (Model.HasApiKey)
+            {
+                <label class="inline-flex items-center gap-2 mt-2 text-xs text-text-secondary">
+                    <input asp-for="ClearApiKey" type="checkbox" /> Remove the saved key
+                </label>
+            }
+            <p class="text-xs text-text-secondary mt-1" data-for="Anthropic">Create one in the Claude Console under API keys.</p>
+            <p class="text-xs text-text-secondary mt-1" data-for="OpenAiCompatible">Optional for endpoints that don't need one.</p>
+        </div>
+
+        <div data-for="RouterPreset">
+            <label for="PresetName" class="@lbl">Preset</label>
+            @if (Model.ChatPresets.Count == 0)
+            {
+                <p class="text-sm text-yellow-300/90">No chat presets yet. <a href="/Features/Presets/Create" class="underline">Create one</a> first, or use an external provider until you have one.</p>
+            }
+            else
+            {
+                <select asp-for="PresetName" class="@inp">
+                    <option value="">Choose a preset…</option>
+                    @foreach (var name in Model.ChatPresets)
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            }
+            <p class="text-xs text-text-secondary mt-1">
+                Requests go through the normal routing, so asking a question can start this preset's server and unload others in its memory group.
+                Pick a model that is good at tool calling (with <em>Jinja</em> templates on for llama.cpp); small models often aren't.
+            </p>
+            <span asp-validation-for="PresetName" class="text-xs text-neon-red"></span>
+        </div>
+
+        <div class="text-xs text-text-secondary border-t border-gray-700/40 pt-4" data-for="Anthropic OpenAiCompatible">
+            <strong class="text-text-primary">What gets sent:</strong> your questions, and the router state the assistant looks up to answer them:
+            server, preset and model names, settings, file paths, hardware, and server log lines.
+            API keys, tokens and secret-looking values are masked before anything is sent.
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="px-4 py-2 rounded-lg bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20 text-sm font-medium">Save</button>
+            <button type="button" id="assistantTestBtn" onclick="assistantTest()" class="px-4 py-2 rounded-lg text-sm border border-gray-600/40 text-text-secondary hover:text-neon-cyan">Test saved settings</button>
+            <span id="assistantTestResult" class="text-sm" role="status"></span>
+        </div>
+    </form>
+</div>
+
+<script>
+    function assistantProviderChanged() {
+        var checked = document.querySelector('input[name="Provider"]:checked');
+        var provider = checked ? checked.value : 'Disabled';
+        document.querySelectorAll('[data-for]').forEach(function (el) {
+            el.classList.toggle('hidden', el.dataset.for.split(' ').indexOf(provider) < 0);
+        });
+    }
+    assistantProviderChanged();
+
+    async function assistantTest() {
+        var out = document.getElementById('assistantTestResult');
+        var btn = document.getElementById('assistantTestBtn');
+        btn.disabled = true;
+        out.className = 'text-sm text-text-secondary';
+        out.textContent = 'Testing…';
+        try {
+            var resp = await fetch('/api/assistant/test', { method: 'POST' });
+            var data = await resp.json();
+            out.className = 'text-sm ' + (data.ok ? 'text-neon-green' : 'text-neon-red');
+            out.textContent = data.ok ? 'Works. The model replied: ' + data.reply : data.error;
+        } catch (e) {
+            out.className = 'text-sm text-neon-red';
+            out.textContent = 'Test failed: ' + e.message;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+</script>

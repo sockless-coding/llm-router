@@ -67,6 +67,14 @@ builder.Services.AddScoped<IServerManager, ServerManager>();
 builder.Services.AddScoped<IPresetManager, PresetManager>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<SetupProgressService>();
+
+// Configuration assistant (dashboard drawer): provider settings, read-only tools, proposals kept in memory
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(nameof(LR.Application.Assistant.AssistantService), c => c.Timeout = TimeSpan.FromMinutes(10));
+builder.Services.AddSingleton<AssistantSettingsService>();
+builder.Services.AddSingleton<LR.Application.Assistant.AssistantDraftStore>();
+builder.Services.AddScoped<LR.Application.Assistant.AssistantToolbox>();
+builder.Services.AddScoped<LR.Application.Assistant.AssistantService>();
 builder.Services.AddScoped<IApiKeyUsageService, ApiKeyUsageService>();
 builder.Services.AddScoped<IRoutingEngine, RoutingEngine>();
 
@@ -379,6 +387,9 @@ app.MapGet("/health", async (IServerManager serverManager) =>
 
 // Playground (dashboard chat + benchmark history) — admin-only, independent of EnabledProtocols
 app.MapPlaygroundEndpoints();
+
+// Configuration assistant drawer — admin-only, like the Playground
+LR.Application.Assistant.AssistantEndpoints.MapAssistantEndpoints(app);
 
 // Map stats API endpoints (Razor Pages return JSON via JsonResult)
 // These are accessible at /api/stats/* routes

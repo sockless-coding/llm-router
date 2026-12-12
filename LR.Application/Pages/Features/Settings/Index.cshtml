@@ -17,6 +17,14 @@
 
     <!-- Updates — talks to /Features/Settings/Update (JSON), separate from the settings form below -->
     <form id="update-csrf-form" hidden>@Html.AntiForgeryToken()</form>
+    <a href="/Features/Settings/Assistant" class="flex items-center justify-between gap-4 bg-cyber-card rounded-xl p-5 border border-neon-cyan/20 hover:border-neon-cyan/40 transition-all mb-6">
+        <span>
+            <span class="block text-lg font-semibold text-neon-cyan"><span aria-hidden="true">✨</span> AI Assistant</span>
+            <span class="block text-sm text-text-secondary">Choose the model behind the configuration assistant: Anthropic, an OpenAI-compatible API, or one of this router's presets.</span>
+        </span>
+        <span class="text-neon-cyan text-sm shrink-0">Configure →</span>
+    </a>
+
     <div id="update-card" class="bg-cyber-card rounded-xl p-6 border border-gray-700/30 mb-6">
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-neon-green"><span aria-hidden="true">🔄</span> Updates</h2>

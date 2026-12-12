@@ -37,9 +37,17 @@ public class ServerCreateModel : PageModel
         Engines = engines.All;
     }
 
-    public async Task OnGetAsync(Guid? agentId)
+    /// <summary>The assistant proposal the form was filled in from (<c>?draft=</c>), shown as a banner.</summary>
+    public LR.Application.Assistant.AssistantDraft? AssistantDraft { get; private set; }
+
+    public async Task OnGetAsync(Guid? agentId, Guid? draft, [FromServices] LR.Application.Assistant.AssistantDraftStore drafts)
     {
         ViewModel.AgentId = agentId;
+        if (drafts.Get(draft, LR.Application.Assistant.AssistantDraftKind.Server) is { } proposal)
+        {
+            LR.Core.Services.ViewModelPatcher.Apply(ViewModel, proposal.Values, out _);
+            AssistantDraft = proposal;
+        }
         await LoadAvailableBuildsAsync();
     }
 

@@ -148,6 +148,15 @@
         <p class="text-sm mt-3"><a class="@a" href="@(Readme)configuration" target="_blank" rel="noopener">Configuration in the README →</a></p>
         break;
 
+    case "assistant":
+        <p class="text-sm">Pick the model behind the <strong>Assistant</strong> button in the top bar.</p>
+        <ul class="@ul mt-3">
+            <li><strong>Anthropic</strong> or another external API works before any local model is set up, so it's the best choice for first-time setup.</li>
+            <li><strong>One of this router's presets</strong> keeps everything local. It needs a model that handles tool calling well; asking a question can start its server.</li>
+            <li>The assistant only reads router state. Changes come back as pre-filled forms you review and save.</li>
+        </ul>
+        break;
+
     case "connect":
         <p class="text-sm">Copy-paste setup for clients, filled in with this router's address, auth mode and preset names.</p>
         <ul class="@ul mt-3">

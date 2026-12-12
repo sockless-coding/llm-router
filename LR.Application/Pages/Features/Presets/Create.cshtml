@@ -25,6 +25,11 @@
             </div>
         }
 
+        @if (Model.AssistantDraft is { } assistantDraft)
+        {
+            <partial name="~/Shared/_AssistantDraftBanner.cshtml" model="assistantDraft" />
+        }
+
         @if (!Model.Servers.Any())
         {
             <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm text-yellow-200" role="status">

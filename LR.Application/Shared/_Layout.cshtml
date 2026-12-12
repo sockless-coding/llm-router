@@ -38,6 +38,8 @@
          are tiny enough to load once up front. -->
     <script src="~/lib/chartjs/chart.umd.min.js"></script>
     <script src="~/lib/signalr/signalr.min.js"></script>
+    <!-- Configuration assistant drawer; loaded once so a reply in progress survives boosted navigation. -->
+    <script src="~/js/assistant.js" asp-append-version="true"></script>
 </head>
 <body hx-boost="true" style="background-color: var(--bg-main); color: var(--text-primary)" class="h-screen overflow-hidden transition-colors duration-300">
 
@@ -189,6 +191,13 @@
             <header style="background-color: var(--bg-surface); border-bottom: 1px solid color-mix(in srgb, var(--neon-cyan) 10%, transparent)" class="h-16 px-6 flex items-center justify-between shrink-0">
                 <h2 style="color: var(--text-primary)" class="text-xl font-semibold">@ViewData["Title"]</h2>
                 <div class="flex items-center gap-4">
+                    <button id="assistantToggle" type="button" aria-controls="assistantDrawer" aria-expanded="false"
+                            title="Ask the configuration assistant" onclick="lrAssistant.toggle()"
+                            class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-sm font-medium transition-all hover:text-neon-cyan"
+                            style="color: var(--text-secondary); border-color: color-mix(in srgb, var(--neon-cyan) 25%, transparent)">
+                        <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" /></svg>
+                        Assistant
+                    </button>
                     <button id="helpToggle" type="button" aria-controls="helpDrawer" aria-expanded="false"
                             title="Help for this page" onclick="toggleHelp()"
                             class="w-8 h-8 rounded-full border text-sm font-bold transition-all hover:text-neon-cyan"
@@ -214,6 +223,33 @@
                 <partial name="~/Shared/_HelpPanel.cshtml" model="helpTopic" />
             </aside>
 
+            <!-- Assistant drawer (Shared/../wwwroot/js/assistant.js), toggled by the Assistant button in the top bar -->
+            <aside id="assistantDrawer" aria-labelledby="assistantDrawerTitle"
+                   class="hidden fixed top-16 right-0 bottom-0 w-[30rem] max-w-full z-40 flex-col shadow-2xl"
+                   style="background-color: var(--bg-surface); border-left: 1px solid color-mix(in srgb, var(--neon-cyan) 20%, transparent)">
+                <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-700/40">
+                    <div class="min-w-0">
+                        <h2 id="assistantDrawerTitle" class="text-base font-semibold text-neon-cyan">Assistant</h2>
+                        <p id="assistantProvider" class="text-[11px] text-text-secondary truncate"></p>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0 text-xs">
+                        <button type="button" onclick="lrAssistant.reset()" class="text-text-secondary hover:text-neon-cyan">New chat</button>
+                        <a href="/Features/Settings/Assistant" class="text-text-secondary hover:text-neon-cyan">Settings</a>
+                        <button type="button" onclick="lrAssistant.toggle(false)" class="text-text-secondary hover:text-neon-cyan text-sm" aria-label="Close assistant">✕</button>
+                    </div>
+                </div>
+                <div id="assistantMessages" class="flex-1 overflow-y-auto p-4 space-y-3" aria-live="polite"></div>
+                <form id="assistantForm" hx-boost="false" class="p-3 border-t border-gray-700/40">
+                    <label for="assistantInput" class="sr-only">Message the assistant</label>
+                    <div class="flex items-end gap-2">
+                        <textarea id="assistantInput" rows="2" placeholder="Ask about setup, models, settings, errors…"
+                                  class="flex-1 resize-none text-sm rounded-lg px-3 py-2 border bg-cyber-card text-text-primary border-gray-600/40 focus:border-neon-cyan/50"></textarea>
+                        <button id="assistantSend" type="submit" class="px-3 py-2 rounded-lg bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20 text-sm font-medium disabled:opacity-50">Send</button>
+                    </div>
+                    <p class="text-[11px] text-text-secondary mt-1">Enter to send, Shift+Enter for a new line. The assistant can be wrong; check proposals before saving.</p>
+                </form>
+            </aside>
+
             <!-- Page Content (the only region that scrolls) -->
             <div id="main-content" class="flex-1 overflow-y-auto p-6" tabindex="-1">
                 @RenderBody()
@@ -230,14 +266,20 @@
             if (open === undefined) open = drawer.hidden;
             drawer.hidden = !open;
             btn.setAttribute('aria-expanded', String(open));
+            if (open && window.lrAssistant) lrAssistant.toggle(false);
             if (open) drawer.querySelector('button').focus(); else btn.focus();
         }
+        lrAssistant.init();
+
         // hx-boost re-runs body scripts on every navigation; bind the Escape handler only once.
         if (!window.__helpEscapeBound) {
             window.__helpEscapeBound = true;
             document.addEventListener('keydown', function (e) {
                 var drawer = document.getElementById('helpDrawer');
-                if (e.key === 'Escape' && drawer && !drawer.hidden) toggleHelp(false);
+                if (e.key !== 'Escape') return;
+                if (drawer && !drawer.hidden) toggleHelp(false);
+                var assistant = document.getElementById('assistantDrawer');
+                if (assistant && !assistant.classList.contains('hidden')) lrAssistant.toggle(false);
             });
         }
     </script>
