@@ -70,6 +70,7 @@ public partial class ComputeDeviceService : IComputeDeviceService
                 var errorCode = obj["ConfigManagerErrorCode"] is { } raw ? Convert.ToUInt32(raw) : 0u;
                 var manufacturer = obj["Manufacturer"] as string;
                 var vendor = DetectVendor(name, manufacturer);
+                var driver = kind == ComputeDeviceKind.Gpu ? TryReadDisplayDriver(deviceId) : null;
 
                 devices.Add(new ComputeDevice
                 {
@@ -77,11 +78,11 @@ public partial class ComputeDeviceService : IComputeDeviceService
                     Name = name,
                     Manufacturer = manufacturer,
                     Kind = kind.Value,
+                    Vendor = vendor,
                     IsEnabled = errorCode != CM_PROB_DISABLED,
                     StatusText = obj["Status"] as string,
-                    VramBytes = kind == ComputeDeviceKind.Gpu ? TryGetVramBytes(deviceId) : null,
-                    SupportedBackends = GetSupportedBackends(vendor, kind.Value),
-                    OtherCapabilities = GetOtherCapabilities(vendor),
+                    VramBytes = driver?.VramBytes,
+                    SupportedBackends = GetSupportedBackends(vendor, kind.Value, driver, driverWorking: errorCode == 0),
                     HasDisplayAttached = kind == ComputeDeviceKind.Gpu && errorCode != CM_PROB_DISABLED
                         ? TryHasDisplayAttached(deviceId)
                         : null,
@@ -149,43 +150,68 @@ public partial class ComputeDeviceService : IComputeDeviceService
         return null;
     }
 
-    private enum GpuVendor { Unknown, Nvidia, Amd, Intel }
-
     // "ATI" needs a word boundary — a plain Contains("ATI") also matches "Intel Corporation"
     // (the letters "ati" fall consecutively inside "Corporation"), the same class of false
     // positive as the earlier "NPU"-inside-"Input" bug.
     [GeneratedRegex(@"\bATI\b", RegexOptions.IgnoreCase)]
     private static partial Regex AtiWordRegex();
 
-    private static GpuVendor DetectVendor(string name, string? manufacturer)
+    private static DeviceVendor DetectVendor(string name, string? manufacturer)
     {
         var text = $"{name} {manufacturer}";
         if (text.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
-            return GpuVendor.Nvidia;
+            return DeviceVendor.Nvidia;
         if (text.Contains("Intel", StringComparison.OrdinalIgnoreCase))
-            return GpuVendor.Intel;
+            return DeviceVendor.Intel;
         if (text.Contains("AMD", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
             AtiWordRegex().IsMatch(text))
-            return GpuVendor.Amd;
-        return GpuVendor.Unknown;
+            return DeviceVendor.Amd;
+        return DeviceVendor.Unknown;
     }
 
     /// <summary>
-    /// Win32_VideoController.AdapterRAM is a 32-bit value that overflows/clamps for cards with
-    /// more than ~4GB VRAM, so the accurate value has to come from the display driver's own
-    /// registry key instead — modern NVIDIA/AMD/Intel drivers all write a QWORD there.
+    /// What a GPU's display driver records about itself in its own registry key: the VRAM size and
+    /// the compute runtimes it ships. Each value is null when the driver doesn't write it.
     /// </summary>
-    private static long? TryGetVramBytes(string instanceId)
+    private sealed record DisplayDriverInfo(long? VramBytes, string? LevelZeroDriverPath, string? OpenClDriverPath);
+
+    /// <summary>
+    /// Reads the display driver's registry key for this device. Win32_VideoController.AdapterRAM is
+    /// a 32-bit value that overflows/clamps for cards with more than ~4GB VRAM, so the accurate value
+    /// comes from here — modern NVIDIA/AMD/Intel drivers all write a QWORD. The same key names the
+    /// Level Zero and OpenCL drivers the graphics driver installed for this device (they live in the
+    /// DriverStore, not System32), which tells SYCL and OpenVINO support apart per device.
+    /// </summary>
+    private static DisplayDriverInfo? TryReadDisplayDriver(string instanceId)
     {
+        // Reading these keys is best-effort: on some machines individual driver subkeys carry
+        // ACLs that deny the current (non-elevated) user read access, which surfaces as
+        // SecurityException/UnauthorizedAccessException. Missing driver details must never take
+        // down the Devices page, so swallow those and report null.
+        try
+        {
+            // The device's own Enum key names its driver key exactly ("{class guid}\0000"), which
+            // also tells two identical cards apart.
+            using (var enumKey = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\{instanceId}"))
+            {
+                if (enumKey?.GetValue("Driver") is string driver && !string.IsNullOrWhiteSpace(driver))
+                {
+                    using var driverKey = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Class\{driver}");
+                    if (driverKey is not null)
+                        return ReadDriverInfo(driverKey);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        {
+            // Fall back to matching the hardware ID below.
+        }
+
         var hwIdMatch = HardwareIdRegex().Match(instanceId);
         if (!hwIdMatch.Success)
             return null;
 
-        // Reading the display class key is best-effort: on some machines individual driver
-        // subkeys carry ACLs that deny the current (non-elevated) user read access, which
-        // surfaces as SecurityException/UnauthorizedAccessException. A missing VRAM figure
-        // must never take down the Devices page, so swallow those and report null.
         try
         {
             using var classKey = Registry.LocalMachine.OpenSubKey(DisplayClassRegistryKey);
@@ -202,8 +228,9 @@ public partial class ComputeDeviceService : IComputeDeviceService
                     if (matchingDeviceId is null || !matchingDeviceId.Contains(hwIdMatch.Value, StringComparison.OrdinalIgnoreCase))
                         continue;
 
-                    if (subKey!.GetValue("HardwareInformation.qwMemorySize") is long vram && vram > 0)
-                        return vram;
+                    var info = ReadDriverInfo(subKey!);
+                    if (info.VramBytes is not null)
+                        return info;
                 }
                 catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
                 {
@@ -222,6 +249,19 @@ public partial class ComputeDeviceService : IComputeDeviceService
 
         return null;
     }
+
+    private static DisplayDriverInfo ReadDriverInfo(RegistryKey key) => new(
+        key.GetValue("HardwareInformation.qwMemorySize") is long vram && vram > 0 ? vram : null,
+        NonEmpty(key.GetValue("LevelZeroDriverPath")),
+        NonEmpty(key.GetValue("OpenCLDriverName")));
+
+    // Driver path values are REG_SZ, or REG_MULTI_SZ on some driver versions.
+    private static string? NonEmpty(object? value) => value switch
+    {
+        string s when !string.IsNullOrWhiteSpace(s) => s,
+        string[] a => a.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)),
+        _ => null,
+    };
 
     // --- Attached-monitor detection (cfgmgr32 device tree) ---
 
@@ -335,87 +375,80 @@ public partial class ComputeDeviceService : IComputeDeviceService
         File.Exists(Path.Combine(Environment.SystemDirectory, fileName));
 
     /// <summary>
-    /// Infers which llama.cpp backend(s) a device could likely serve, from its vendor plus
-    /// whether the matching compute runtime is installed system-wide. This is a hint for picking
-    /// a BackendConfig.GpuBackendType, not a guarantee — it doesn't verify a working build exists.
+    /// Which compute runtimes were found for one device: from its own driver key where the driver
+    /// records them, otherwise from well-known DLLs in System32.
     /// </summary>
-    private static IReadOnlyList<BackendType> GetSupportedBackends(GpuVendor vendor, ComputeDeviceKind kind)
-    {
-        if (kind != ComputeDeviceKind.Gpu)
-            return Array.Empty<BackendType>();
+    public sealed record DetectedRuntimes(
+        bool Vulkan = false, bool Cuda = false, bool LevelZero = false, bool IntelOpenCl = false, bool Hip = false, bool DriverWorking = true);
 
-        var vulkanInstalled = RuntimeDllInstalled("vulkan-1.dll");
+    private static IReadOnlyList<BackendType> GetSupportedBackends(DeviceVendor vendor, ComputeDeviceKind kind, DisplayDriverInfo? driver, bool driverWorking) =>
+        InferBackends(vendor, kind, new DetectedRuntimes(
+            Vulkan: RuntimeDllInstalled("vulkan-1.dll"),
+            Cuda: vendor == DeviceVendor.Nvidia && RuntimeDllInstalled("nvcuda.dll"),
+            // The Level Zero loader (ze_loader.dll) is normally app-bundled; the GPU driver installs
+            // its own Level Zero driver into the DriverStore and records it in the device's key.
+            LevelZero: driver?.LevelZeroDriverPath is not null || RuntimeDllInstalled("ze_loader.dll") || RuntimeDllInstalled("ze_intel_gpu64.dll"),
+            IntelOpenCl: vendor == DeviceVendor.Intel && driver?.OpenClDriverPath is not null,
+            // The HIP runtime ships with the Adrenalin driver and the HIP SDK, named after the ROCm
+            // major version (amdhip64_6.dll, amdhip64_7.dll, ...).
+            Hip: vendor == DeviceVendor.Amd && AnyRuntimeDllInstalled("amdhip64*.dll"),
+            DriverWorking: driverWorking));
+
+    /// <summary>
+    /// Infers which backends a device could likely serve, from its vendor and kind plus the
+    /// runtimes found for it. A hint for picking a build, not a guarantee one runs.
+    /// <list type="bullet">
+    ///   <item>OpenVINO needs no toolkit install: llama.cpp's OpenVINO release bundles the runtime.
+    ///   On an Intel GPU, OpenVINO's GPU plugin runs on Intel's OpenCL driver; on an Intel NPU, its
+    ///   NPU plugin runs on the NPU driver, so a working NPU device is enough.</item>
+    ///   <item>OpenCL itself isn't offered: llama.cpp's OpenCL backend targets Qualcomm Adreno.</item>
+    /// </list>
+    /// </summary>
+    public static IReadOnlyList<BackendType> InferBackends(DeviceVendor vendor, ComputeDeviceKind kind, DetectedRuntimes found)
+    {
         var backends = new List<BackendType>();
+
+        if (kind == ComputeDeviceKind.Npu)
+        {
+            if (vendor == DeviceVendor.Intel && found.DriverWorking)
+                backends.Add(BackendType.OpenVino);
+            return backends;
+        }
 
         switch (vendor)
         {
-            case GpuVendor.Nvidia:
-                if (RuntimeDllInstalled("nvcuda.dll"))
+            case DeviceVendor.Nvidia:
+                if (found.Cuda)
                     backends.Add(BackendType.Cuda);
-                if (vulkanInstalled)
-                    backends.Add(BackendType.Vulkan);
                 break;
-            case GpuVendor.Intel:
-                // The Level Zero *loader* (ze_loader.dll) is normally app-bundled rather than
-                // installed system-wide, so also accept the Intel GPU ICD (ze_intel_gpu64.dll)
-                // that the graphics driver itself installs — either one means Level Zero/oneAPI
-                // execution is available on this machine.
-                if (RuntimeDllInstalled("ze_loader.dll") || RuntimeDllInstalled("ze_intel_gpu64.dll"))
+            case DeviceVendor.Intel:
+                if (found.LevelZero)
                     backends.Add(BackendType.Sycl);
-                if (vulkanInstalled)
-                    backends.Add(BackendType.Vulkan);
                 break;
-            case GpuVendor.Amd:
-                // amdhip64.dll ships with the AMD Adrenalin driver's HIP runtime / the HIP SDK.
-                if (RuntimeDllInstalled("amdhip64.dll") || RuntimeDllInstalled("amdhip64_6.dll"))
+            case DeviceVendor.Amd:
+                if (found.Hip)
                     backends.Add(BackendType.Hip);
-                if (vulkanInstalled)
-                    backends.Add(BackendType.Vulkan);
-                break;
-            case GpuVendor.Unknown:
-            default:
-                if (vulkanInstalled)
-                    backends.Add(BackendType.Vulkan);
                 break;
         }
+
+        if (found.Vulkan)
+            backends.Add(BackendType.Vulkan);
+
+        if (vendor == DeviceVendor.Intel && found.IntelOpenCl)
+            backends.Add(BackendType.OpenVino);
 
         return backends;
     }
 
-    /// <summary>
-    /// OpenVINO isn't installed by the GPU/NPU driver the way CUDA/Vulkan/Level Zero are — it's
-    /// normally deployed with the app or a Python environment — so this looks for the runtime
-    /// DLL, the toolkit's own environment variable, and its default install folder rather than a
-    /// single well-known System32 file. Only reported for Intel hardware since that's OpenVINO's
-    /// native target (CPU/GPU/NPU); it can run on other vendors' GPUs too, but far less commonly.
-    /// </summary>
-    private static IReadOnlyList<string> GetOtherCapabilities(GpuVendor vendor)
+    private static bool AnyRuntimeDllInstalled(string pattern)
     {
-        if (vendor != GpuVendor.Intel || !IsOpenVinoInstalled())
-            return Array.Empty<string>();
-
-        return new[] { "OpenVINO" };
-    }
-
-    private static bool IsOpenVinoInstalled()
-    {
-        if (RuntimeDllInstalled("openvino.dll"))
-            return true;
-
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("INTEL_OPENVINO_DIR")))
-            return true;
-
-        foreach (var programFiles in new[]
+        try
         {
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-        })
-        {
-            var intelDir = Path.Combine(programFiles, "Intel");
-            if (Directory.Exists(intelDir) && Directory.GetDirectories(intelDir, "openvino*").Length > 0)
-                return true;
+            return Directory.EnumerateFiles(Environment.SystemDirectory, pattern).Any();
         }
-
-        return false;
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            return false;
+        }
     }
 }

@@ -171,7 +171,7 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
             vram_gb = d.VramBytes is long b ? Math.Round(b / 1073741824.0, 1) : (double?)null,
             enabled = d.IsEnabled,
             backends = d.SupportedBackends.Select(x => x.ToString()),
-            other = d.OtherCapabilities,
+            vendor = d.Vendor.ToString(),
             display_attached = d.HasDisplayAttached,
         });
     }

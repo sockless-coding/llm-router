@@ -19,6 +19,7 @@ public class EnginesIndexModel : PageModel
     private readonly IEngineBuildSettingsService _settings;
     private readonly EngineBuildService _buildService;
     private readonly SharedLibraryDiscovery _discovery;
+    private readonly IComputeDeviceService _devices;
 
     /// <summary>The engines shown as tabs.</summary>
     public IReadOnlyList<IEngineDescriptor> Engines { get; }
@@ -33,6 +34,11 @@ public class EnginesIndexModel : PageModel
     public IReadOnlyList<EngineBuild> Builds { get; set; } = new List<EngineBuild>();
     public IReadOnlyList<LlamaCppBuildRecipe> Recipes { get; set; } = new List<LlamaCppBuildRecipe>();
     public Dictionary<Guid, int> ServerUsageCounts { get; set; } = new();
+
+    /// <summary>The selected engine's builds recommended for this PC's devices.</summary>
+    public IReadOnlyList<RecommendedBackend> Recommended { get; set; } = [];
+
+    public RecommendedBackend? RecommendationFor(BackendType backend) => Recommended.FirstOrDefault(r => r.Backend == backend);
 
     /// <summary>Strata tab: what each checkout holds on disk (engine version, installed models), read live.</summary>
     public Dictionary<Guid, StrataCheckoutInfo> StrataInfo { get; set; } = new();
@@ -51,8 +57,10 @@ public class EnginesIndexModel : PageModel
     /// <summary>The result of a "Scan install root" click.</summary>
     public string? ScanMessage { get; set; }
 
-    public EnginesIndexModel(IEngineBuildManager manager, IEngineBuildSettingsService settings, EngineBuildService buildService, IEngineCatalog engines, SharedLibraryDiscovery discovery)
+    public EnginesIndexModel(IEngineBuildManager manager, IEngineBuildSettingsService settings, EngineBuildService buildService, IEngineCatalog engines, SharedLibraryDiscovery discovery,
+        IComputeDeviceService devices)
     {
+        _devices = devices;
         _discovery = discovery;
         _manager = manager;
         _settings = settings;
@@ -114,6 +122,7 @@ public class EnginesIndexModel : PageModel
     {
         var engine = SelectedEngine.Engine;
         Builds = await _manager.GetBuildsAsync(engine);
+        Recommended = EngineRecommender.ForEngine(SelectedEngine, await _devices.GetDevicesAsync(HttpContext.RequestAborted));
         // Engines that publish ggml-style release binaries can also be compiled from a recipe.
         if (EngineReleaseProfile.For(engine) is not null)
             Recipes = await _manager.GetRecipesAsync(engine);

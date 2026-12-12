@@ -18,6 +18,11 @@ public class VllmEngineDescriptor : IEngineDescriptor
 
     public bool SupportsManagedBuilds => true;
 
+    public IReadOnlyList<EngineRecommendation> Recommendations { get; } =
+    [
+        new(DeviceVendor.Nvidia, ComputeDeviceKind.Gpu, BackendType.Cuda, "Linux, or WSL on Windows"),
+    ];
+
     public string InstallFolderLabel => "vLLM Folder Path";
 
     public string InstallFolderHelp =>

@@ -21,6 +21,8 @@ public partial class EngineReleasesModel : PageModel
     private readonly IEngineBuildManager _manager;
     private readonly IEngineBuildSettingsService _settings;
     private readonly EngineBuildService _buildService;
+    private readonly IComputeDeviceService _devices;
+    private readonly IEngineCatalog _engines;
 
     [BindProperty(SupportsGet = true)]
     public ServerEngine Engine { get; set; } = ServerEngine.LlamaCpp;
@@ -41,8 +43,16 @@ public partial class EngineReleasesModel : PageModel
     /// <summary>Strata: the tools an install needs, and whether this PC has them.</summary>
     public IReadOnlyList<StrataPrerequisite> Prerequisites { get; private set; } = [];
 
-    public EngineReleasesModel(IGitHubClient github, IEngineBuildManager manager, IEngineBuildSettingsService settings, EngineBuildService buildService)
+    /// <summary>The engine's builds recommended for this PC's devices.</summary>
+    public IReadOnlyList<RecommendedBackend> Recommended { get; private set; } = [];
+
+    public RecommendedBackend? RecommendationFor(BackendType backend) => Recommended.FirstOrDefault(r => r.Backend == backend);
+
+    public EngineReleasesModel(IGitHubClient github, IEngineBuildManager manager, IEngineBuildSettingsService settings, EngineBuildService buildService,
+        IComputeDeviceService devices, IEngineCatalog engines)
     {
+        _devices = devices;
+        _engines = engines;
         _github = github;
         _manager = manager;
         _settings = settings;
@@ -82,6 +92,9 @@ public partial class EngineReleasesModel : PageModel
             LoadError = $"Could not load releases from GitHub: {ex.Message}";
         }
 
+        if (_engines.Get(Engine) is { } descriptor)
+            Recommended = EngineRecommender.ForEngine(descriptor, await _devices.GetDevicesAsync(HttpContext.RequestAborted));
+
         if (Engine == ServerEngine.Strata)
         {
             // Without a ready-made engine for this OS (Linux), Strata compiles one, so it needs a C++ toolchain.
@@ -92,16 +105,14 @@ public partial class EngineReleasesModel : PageModel
         }
     }
 
-    /// <summary>The backends that have a prebuilt archive in the given release for this host.</summary>
+    /// <summary>The backends that have a prebuilt archive in the given release for this host, recommended ones first.</summary>
     public IEnumerable<BackendType> AvailableBackends(GitHubRelease release)
     {
         if (Profile is null)
-            yield break;
-        foreach (var backend in Profile.CandidateBackends)
-        {
-            if (Profile.IsAvailable(release.Assets, backend, HostOs, HostArch))
-                yield return backend;
-        }
+            return [];
+        return Profile.CandidateBackends
+            .Where(backend => Profile.IsAvailable(release.Assets, backend, HostOs, HostArch))
+            .OrderBy(backend => RecommendationFor(backend) is null);
     }
 
     /// <summary>A Strata release's headline: the first paragraph of its notes, without markdown emphasis.</summary>

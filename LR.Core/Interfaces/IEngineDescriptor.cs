@@ -45,6 +45,12 @@ public interface IEngineDescriptor
     /// <summary>Whether servers of this engine can run on a remote agent (install folder and models on that machine).</summary>
     bool SupportsRemoteAgents => true;
 
+    /// <summary>
+    /// Hardware this engine is known to run well on, by vendor, device kind and build backend. The
+    /// Devices page recommends the engine for matching devices. Empty means no recommendation.
+    /// </summary>
+    IReadOnlyList<EngineRecommendation> Recommendations => [];
+
     /// <summary>Label for the install folder field (<see cref="BackendConfig.InstallFolderPath"/>).</summary>
     string InstallFolderLabel { get; }
 
