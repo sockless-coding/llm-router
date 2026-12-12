@@ -110,7 +110,7 @@ Protocols are toggled via `Gateway:EnabledProtocols` in configuration (`/v1/syst
 
 ### Prerequisites
 
-- .NET 10.0 SDK or later
+- .NET 11.0 SDK or later
 - Node.js/npm (to build the Tailwind CSS bundle — see below)
 - For llama.cpp servers: `llama-server`/`llama-server.exe` binaries for whichever backend(s) you plan to run (CPU/CUDA/Vulkan/SYCL) — downloaded/compiled from the Engines page or your own builds
 - For Strata servers: Git and Python 3.10+, plus a C++ toolchain (Visual Studio Build Tools on Windows, `build-essential` on Linux) when Strata has to compile its engine — always on Linux, and on Windows only if no ready-made engine fits the PC. The Strata releases page checks these and refuses an install until they're found (installed from the Engines page — see [Strata servers](#strata-servers))
@@ -145,7 +145,7 @@ launched and adapts automatically (no separate build or flag required).
    extract it to the folder the service should run from:
 
    - `llm-router-<version>-win-x64.zip` — framework-dependent; requires the
-     [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (ASP.NET Core).
+     [.NET 11 runtime](https://dotnet.microsoft.com/download/dotnet/11.0) (ASP.NET Core).
    - `llm-router-<version>-win-x64-self-contained.zip` — includes the runtime.
 
 2. Install the service from the extracted folder (run PowerShell as Administrator):
