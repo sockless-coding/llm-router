@@ -23,7 +23,7 @@
 #>
 param(
     [string]$Version = ('0.0.0-dev.' + (Get-Date -Format 'yyyyMMddHHmmss')),
-    [string]$Output = (Join-Path $PSScriptRoot 'LR.Application\bin\Debug\net10.0\agent-packages'),
+    [string]$Output = (Join-Path $PSScriptRoot 'LR.Application\bin\Debug\net11.0\agent-packages'),
     [string[]]$Rids = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'),
     [string]$Configuration = 'Release'
 )
