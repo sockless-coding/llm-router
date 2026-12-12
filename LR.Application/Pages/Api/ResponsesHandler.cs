@@ -354,10 +354,17 @@ public class ResponsesHandler
         await WriteEventAsync(bodyWriter, new ResponseStreamEvent { Type = "response.created", SequenceNumber = seq++, Response = startingSnapshot }, clientToken);
         await WriteEventAsync(bodyWriter, new ResponseStreamEvent { Type = "response.in_progress", SequenceNumber = seq++, Response = startingSnapshot }, clientToken);
 
+        // Every item gets its id and output_index when it's opened (output_item.added), and the
+        // closing events (output_item.done, response.completed) must reuse exactly those, or
+        // spec-following clients treat the closing item as a brand-new one (issue #18).
         var messageItemId = $"msg_{Guid.NewGuid():N}";
         var reasoningItemId = $"rs_{Guid.NewGuid():N}";
+        int nextOutputIndex = 0;
+        int? reasoningOutputIndex = null;
+        int? messageOutputIndex = null;
         bool messageItemOpened = false;
         bool reasoningItemOpened = false;
+        var toolItems = new Dictionary<int, StreamedToolCallItem>(); // keyed by the backend's tool-call index
         var textSoFar = new StringBuilder();
         var reasoningSoFar = new StringBuilder();
         RouteResponse? finalRouteResponse = null;
@@ -382,11 +389,12 @@ public class ResponsesHandler
                     if (!reasoningItemOpened)
                     {
                         reasoningItemOpened = true;
+                        reasoningOutputIndex = nextOutputIndex++;
                         await WriteEventAsync(bodyWriter, new ResponseStreamEvent
                         {
                             Type = "response.output_item.added",
                             SequenceNumber = seq++,
-                            OutputIndex = 0,
+                            OutputIndex = reasoningOutputIndex,
                             Item = new ResponseOutputItem { Id = reasoningItemId, Type = "reasoning" }
                         }, clientToken);
                     }
@@ -396,7 +404,7 @@ public class ResponsesHandler
                         Type = "response.reasoning_text.delta",
                         SequenceNumber = seq++,
                         ItemId = reasoningItemId,
-                        OutputIndex = 0,
+                        OutputIndex = reasoningOutputIndex,
                         ContentIndex = 0,
                         Delta = chunk.ReasoningContentDelta
                     }, clientToken);
@@ -407,11 +415,12 @@ public class ResponsesHandler
                     if (!messageItemOpened)
                     {
                         messageItemOpened = true;
+                        messageOutputIndex = nextOutputIndex++;
                         await WriteEventAsync(bodyWriter, new ResponseStreamEvent
                         {
                             Type = "response.output_item.added",
                             SequenceNumber = seq++,
-                            OutputIndex = reasoningItemOpened ? 1 : 0,
+                            OutputIndex = messageOutputIndex,
                             Item = new ResponseOutputItem { Id = messageItemId, Type = "message", Role = "assistant" }
                         }, clientToken);
                     }
@@ -421,7 +430,7 @@ public class ResponsesHandler
                         Type = "response.output_text.delta",
                         SequenceNumber = seq++,
                         ItemId = messageItemId,
-                        OutputIndex = reasoningItemOpened ? 1 : 0,
+                        OutputIndex = messageOutputIndex,
                         ContentIndex = 0,
                         Delta = chunk.TextDelta
                     }, clientToken);
@@ -431,11 +440,47 @@ public class ResponsesHandler
                 {
                     foreach (var delta in chunk.ToolCallDeltas)
                     {
+                        int toolKey = delta.Index ?? 0;
+                        if (!toolItems.TryGetValue(toolKey, out var toolItem))
+                        {
+                            toolItem = new StreamedToolCallItem($"fc_{Guid.NewGuid():N}", nextOutputIndex++)
+                            {
+                                CallId = delta.Id ?? string.Empty,
+                                Name = delta.Function.Name ?? string.Empty
+                            };
+                            toolItems[toolKey] = toolItem;
+                            await WriteEventAsync(bodyWriter, new ResponseStreamEvent
+                            {
+                                Type = "response.output_item.added",
+                                SequenceNumber = seq++,
+                                OutputIndex = toolItem.OutputIndex,
+                                Item = new ResponseOutputItem
+                                {
+                                    Id = toolItem.ItemId,
+                                    Type = "function_call",
+                                    Status = "in_progress",
+                                    CallId = toolItem.CallId,
+                                    Name = toolItem.Name,
+                                    Arguments = string.Empty
+                                }
+                            }, clientToken);
+                        }
+                        else
+                        {
+                            if (string.IsNullOrEmpty(toolItem.CallId) && !string.IsNullOrEmpty(delta.Id)) toolItem.CallId = delta.Id;
+                            if (string.IsNullOrEmpty(toolItem.Name) && !string.IsNullOrEmpty(delta.Function.Name)) toolItem.Name = delta.Function.Name;
+                        }
+
+                        if (string.IsNullOrEmpty(delta.Function.Arguments))
+                            continue;
+
+                        toolItem.Arguments.Append(delta.Function.Arguments);
                         await WriteEventAsync(bodyWriter, new ResponseStreamEvent
                         {
                             Type = "response.function_call_arguments.delta",
                             SequenceNumber = seq++,
-                            ItemId = delta.Id,
+                            ItemId = toolItem.ItemId,
+                            OutputIndex = toolItem.OutputIndex,
                             Delta = delta.Function.Arguments
                         }, clientToken);
                     }
@@ -480,28 +525,45 @@ public class ResponsesHandler
             {
                 await WriteEventAsync(bodyWriter, new ResponseStreamEvent
                 {
-                    Type = "response.reasoning_text.done", SequenceNumber = seq++, ItemId = reasoningItemId, OutputIndex = 0, ContentIndex = 0, Text = reasoningSoFar.ToString()
+                    Type = "response.reasoning_text.done", SequenceNumber = seq++, ItemId = reasoningItemId, OutputIndex = reasoningOutputIndex, ContentIndex = 0, Text = reasoningSoFar.ToString()
                 }, clientToken);
             }
             if (messageItemOpened)
             {
                 await WriteEventAsync(bodyWriter, new ResponseStreamEvent
                 {
-                    Type = "response.output_text.done", SequenceNumber = seq++, ItemId = messageItemId, OutputIndex = reasoningItemOpened ? 1 : 0, ContentIndex = 0, Text = textSoFar.ToString()
+                    Type = "response.output_text.done", SequenceNumber = seq++, ItemId = messageItemId, OutputIndex = messageOutputIndex, ContentIndex = 0, Text = textSoFar.ToString()
+                }, clientToken);
+            }
+            foreach (var toolItem in toolItems.Values.OrderBy(t => t.OutputIndex))
+            {
+                await WriteEventAsync(bodyWriter, new ResponseStreamEvent
+                {
+                    Type = "response.function_call_arguments.done", SequenceNumber = seq++, ItemId = toolItem.ItemId, OutputIndex = toolItem.OutputIndex, Arguments = toolItem.Arguments.ToString()
                 }, clientToken);
             }
         }
         catch (OperationCanceledException) { }
 
         var routeResponse = finalRouteResponse ?? new RouteResponse { Payload = textSoFar.ToString(), ReasoningContent = reasoningSoFar.Length > 0 ? reasoningSoFar.ToString() : null };
-        var outputItems = BuildOutputItems(routeResponse);
+        var finalItems = ReconcileStreamedOutputItems(
+            BuildOutputItems(routeResponse),
+            reasoningOutputIndex is int ri ? (reasoningItemId, ri, reasoningSoFar.ToString()) : null,
+            messageOutputIndex is int mi ? (messageItemId, mi, textSoFar.ToString()) : null,
+            toolItems.Values.OrderBy(t => t.OutputIndex).ToList(),
+            nextOutputIndex);
+        var outputItems = finalItems.Select(f => f.Item).ToList();
         var usage = BuildUsage(routeResponse);
 
         try
         {
-            foreach (var item in outputItems)
+            foreach (var (outputIndex, item, wasOpened) in finalItems)
             {
-                await WriteEventAsync(bodyWriter, new ResponseStreamEvent { Type = "response.output_item.done", SequenceNumber = seq++, Item = item }, clientToken);
+                // Items only present in the final response (never streamed) still need an
+                // output_item.added so the client has something for the .done to close.
+                if (!wasOpened)
+                    await WriteEventAsync(bodyWriter, new ResponseStreamEvent { Type = "response.output_item.added", SequenceNumber = seq++, OutputIndex = outputIndex, Item = item }, clientToken);
+                await WriteEventAsync(bodyWriter, new ResponseStreamEvent { Type = "response.output_item.done", SequenceNumber = seq++, OutputIndex = outputIndex, Item = item }, clientToken);
             }
 
             var completedResponse = BuildResponseObject(responseId, createdAt, request, "completed", outputItems, usage);
@@ -659,6 +721,100 @@ public class ResponsesHandler
         }
 
         return items;
+    }
+
+    /// <summary>
+    /// State of a function_call output item opened during streaming.
+    /// </summary>
+    private sealed class StreamedToolCallItem(string itemId, int outputIndex)
+    {
+        public string ItemId { get; } = itemId;
+        public int OutputIndex { get; } = outputIndex;
+        public string CallId { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public StringBuilder Arguments { get; } = new();
+    }
+
+    /// <summary>
+    /// Gives the final output items (built from the backend's final response) the ids and
+    /// output indexes the stream already announced via output_item.added, so the closing
+    /// output_item.done and response.completed refer to the same items. Items the final
+    /// response has but the stream never opened get fresh indexes after the streamed ones;
+    /// items the stream opened but the final response lacks are rebuilt from streamed state
+    /// so every output_item.added still gets a matching output_item.done.
+    /// Returns the items ordered by output index.
+    /// </summary>
+    private static List<(int OutputIndex, ResponseOutputItem Item, bool WasOpened)> ReconcileStreamedOutputItems(
+        List<ResponseOutputItem> builtItems,
+        (string Id, int OutputIndex, string Text)? streamedReasoning,
+        (string Id, int OutputIndex, string Text)? streamedMessage,
+        List<StreamedToolCallItem> streamedTools,
+        int nextOutputIndex)
+    {
+        var result = new List<(int OutputIndex, ResponseOutputItem Item, bool WasOpened)>();
+        bool reasoningUsed = false, messageUsed = false;
+        var usedTools = new HashSet<StreamedToolCallItem>();
+
+        foreach (var item in builtItems)
+        {
+            int? index = null;
+            switch (item.Type)
+            {
+                case "reasoning" when streamedReasoning is { } r && !reasoningUsed:
+                    item.Id = r.Id; index = r.OutputIndex; reasoningUsed = true;
+                    break;
+                case "message" when streamedMessage is { } m && !messageUsed:
+                    item.Id = m.Id; index = m.OutputIndex; messageUsed = true;
+                    break;
+                case "function_call":
+                    // Prefer matching on call_id; fall back to stream order.
+                    var tool = streamedTools.FirstOrDefault(t => !usedTools.Contains(t) && !string.IsNullOrEmpty(t.CallId) && t.CallId == item.CallId)
+                               ?? streamedTools.FirstOrDefault(t => !usedTools.Contains(t));
+                    if (tool is not null)
+                    {
+                        usedTools.Add(tool);
+                        item.Id = tool.ItemId; index = tool.OutputIndex;
+                    }
+                    break;
+            }
+            result.Add((index ?? nextOutputIndex++, item, index.HasValue));
+        }
+
+        if (streamedReasoning is { } sr && !reasoningUsed)
+        {
+            result.Add((sr.OutputIndex, new ResponseOutputItem
+            {
+                Id = sr.Id,
+                Type = "reasoning",
+                Content = new List<ResponseOutputContentPart> { new() { Type = "reasoning_text", Text = sr.Text } }
+            }, true));
+        }
+        if (streamedMessage is { } sm && !messageUsed)
+        {
+            result.Add((sm.OutputIndex, new ResponseOutputItem
+            {
+                Id = sm.Id,
+                Type = "message",
+                Role = "assistant",
+                Status = "completed",
+                Content = new List<ResponseOutputContentPart> { new() { Type = "output_text", Text = sm.Text } }
+            }, true));
+        }
+        foreach (var tool in streamedTools.Where(t => !usedTools.Contains(t)))
+        {
+            result.Add((tool.OutputIndex, new ResponseOutputItem
+            {
+                Id = tool.ItemId,
+                Type = "function_call",
+                Status = "completed",
+                CallId = tool.CallId,
+                Name = tool.Name,
+                Arguments = tool.Arguments.ToString()
+            }, true));
+        }
+
+        result.Sort((a, b) => a.OutputIndex.CompareTo(b.OutputIndex));
+        return result;
     }
 
     private static ResponseUsage BuildUsage(RouteResponse response) => new()
