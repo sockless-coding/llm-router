@@ -1,0 +1,21 @@
+@using LR.Core.Services
+@using LR.Application.Pages.Features.Engines
+@model IReadOnlyList<RecommendedBackend>
+@* Which builds of an engine suit this PC's devices: shown above its install choices. *@
+
+@if (Model.Count > 0)
+{
+    <div class="bg-neon-green/5 border border-neon-green/20 rounded-xl px-4 py-3 mb-6">
+        <p class="text-sm font-semibold text-text-primary mb-2">Recommended for this PC</p>
+        <ul class="flex flex-wrap gap-x-6 gap-y-1.5">
+            @foreach (var rec in Model)
+            {
+                <li class="text-sm">
+                    <span class="text-xs px-2 py-0.5 rounded border @EngineDisplay.BackendBadge(rec.Backend)">@EngineDisplay.BackendLabel(rec.Backend)</span>
+                    <span class="text-xs text-text-secondary ml-1">@string.Join(", ", rec.DeviceNames)</span>
+                </li>
+            }
+        </ul>
+        <p class="text-[11px] text-text-secondary mt-2">From the GPUs and NPUs on the <a href="/Features/Devices" class="text-neon-cyan/80 hover:text-neon-cyan">Devices</a> page. Other builds may still work.</p>
+    </div>
+}

@@ -15,6 +15,10 @@
                 <a href="/Features/Engines/Recipe?id=@r.Id" class="text-text-primary font-medium hover:text-neon-magenta transition-colors">@r.Name</a>
                 <span class="text-xs px-2 py-0.5 rounded border @EngineDisplay.BackendBadge(r.BackendType)">@EngineDisplay.BackendLabel(r.BackendType)</span>
             </div>
+            @if (Model.RecommendationFor(r.BackendType) is { } rec)
+            {
+                <p class="text-[11px] text-neon-green mb-1" title="@string.Join(", ", rec.DeviceNames)"><span aria-hidden="true">★</span> Recommended for this PC</p>
+            }
             <p class="text-xs text-text-secondary mb-3">@r.Description</p>
             <p class="text-[11px] text-text-secondary font-mono break-words mb-3">@string.Join(" ", r.CMakeArgs)</p>
             <div class="flex items-center gap-2">

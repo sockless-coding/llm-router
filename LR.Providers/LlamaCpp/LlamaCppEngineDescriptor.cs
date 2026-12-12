@@ -17,6 +17,18 @@ public class LlamaCppEngineDescriptor : IEngineDescriptor
 
     public bool SupportsManagedBuilds => true;
 
+    public IReadOnlyList<EngineRecommendation> Recommendations { get; } =
+    [
+        new(DeviceVendor.Intel, ComputeDeviceKind.Gpu, BackendType.Sycl),
+        new(DeviceVendor.Intel, ComputeDeviceKind.Gpu, BackendType.Vulkan),
+        new(DeviceVendor.Intel, ComputeDeviceKind.Gpu, BackendType.OpenVino),
+        new(DeviceVendor.Intel, ComputeDeviceKind.Npu, BackendType.OpenVino, "The only engine that can use the NPU"),
+        new(DeviceVendor.Nvidia, ComputeDeviceKind.Gpu, BackendType.Cuda),
+        new(DeviceVendor.Nvidia, ComputeDeviceKind.Gpu, BackendType.Vulkan),
+        new(DeviceVendor.Amd, ComputeDeviceKind.Gpu, BackendType.Hip),
+        new(DeviceVendor.Amd, ComputeDeviceKind.Gpu, BackendType.Vulkan),
+    ];
+
     public string InstallFolderLabel => "Server Folder Path";
 
     public string InstallFolderHelp =>

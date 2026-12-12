@@ -67,6 +67,11 @@
     </div>
 }
 
+@if (!strata)
+{
+    <partial name="~/Pages/Features/Engines/Tabs/_RecommendedBackends.cshtml" model="Model.Recommended" />
+}
+
 @if (Model.LoadError is not null)
 {
     <div class="bg-red-500/10 border border-red-500/30 text-neon-red rounded-lg px-4 py-3 text-sm mb-6">@Model.LoadError</div>
@@ -135,9 +140,17 @@
                     <div class="flex flex-wrap items-center gap-2">
                         @foreach (var backend in backends)
                         {
+                            var rec = Model.RecommendationFor(backend);
                             <button type="button" onclick="installRelease('@Model.Engine', '@backend', '@release.TagName')"
-                                    class="text-xs px-3 py-1.5 rounded-md bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20 transition-all font-medium">
-                                Install @backend
+                                    title="@(rec is null ? null : "Recommended for " + string.Join(", ", rec.DeviceNames))"
+                                    class="text-xs px-3 py-1.5 rounded-md transition-all font-medium @(rec is null
+                                        ? "bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20"
+                                        : "bg-neon-green/10 text-neon-green border border-neon-green/40 hover:bg-neon-green/20")">
+                                @if (rec is not null)
+                                {
+                                    <span aria-hidden="true">★</span>
+                                }
+                                Install @EngineDisplay.BackendLabel(backend)@(rec is null ? "" : " (recommended)")
                             </button>
                         }
                     </div>

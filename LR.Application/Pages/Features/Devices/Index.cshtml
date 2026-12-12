@@ -18,7 +18,7 @@
     };
 }
 
-<div class="max-w-5xl mx-auto px-4 py-6">
+<div class="max-w-6xl mx-auto px-4 py-6">
     <form id="csrf-form" hidden>@Html.AntiForgeryToken()</form>
 
     <div class="flex items-center justify-between mb-6">
@@ -39,10 +39,10 @@
             for every application, not just this router. It requires the router to run elevated or installed as the
             <strong>LLM Router</strong> Windows service — under <code class="text-neon-cyan">dotnet run</code> without admin rights the toggle will fail.
             Disabling the device driving your primary display can make it unusable until re-enabled from another session.
-            <strong>Likely APIs</strong> is inferred from the device's vendor and which compute runtimes (CUDA/Vulkan/oneAPI Level Zero) are installed
-            system-wide — it's a hint for picking a preset's backend, not a guarantee llama.cpp will run on it. The cyan
-            <strong>OpenVINO</strong> badge (Intel GPUs/NPUs only) isn't a llama.cpp backend option — it flags that Intel's own inference
-            runtime is installed, which matters most for NPUs since llama.cpp can't target those directly.
+            <strong>Likely APIs</strong> is inferred from the device's vendor and the compute runtimes its driver installed
+            (CUDA, Vulkan, Level Zero, HIP, and Intel's OpenCL driver for OpenVINO). It's a hint for picking a build, not a guarantee it will run.
+            OpenVINO needs no separate toolkit: llama.cpp's OpenVINO release bundles the runtime, and it's the only backend that can use an Intel NPU.
+            <strong>Recommended</strong> lists engine builds known to work on that kind of device; a check mark means a matching build is already installed.
         </p>
     </div>
 
@@ -64,6 +64,7 @@
                         <th class="text-left px-4 py-3 text-text-secondary font-medium">Name</th>
                         <th class="text-left px-4 py-3 text-text-secondary font-medium">VRAM</th>
                         <th class="text-left px-4 py-3 text-text-secondary font-medium">Likely APIs</th>
+                        <th class="text-left px-4 py-3 text-text-secondary font-medium">Recommended</th>
                         <th class="text-left px-4 py-3 text-text-secondary font-medium">Display</th>
                         <th class="text-left px-4 py-3 text-text-secondary font-medium">OS Status</th>
                         <th class="text-left px-4 py-3 text-text-secondary font-medium">State</th>
@@ -83,18 +84,43 @@
                                 @DevicesListModel.FormatVram(device.VramBytes)
                             </td>
                             <td class="px-4 py-3">
-                                @if (device.SupportedBackends.Any() || device.OtherCapabilities.Any())
+                                @if (device.SupportedBackends.Any())
                                 {
                                     <div class="flex flex-wrap gap-1">
                                         @foreach (var backend in device.SupportedBackends)
                                         {
                                             <span class="text-xs px-2 py-0.5 rounded-full border bg-neon-magenta/10 text-neon-magenta border-neon-magenta/30 font-medium">@DevicesListModel.FormatBackend(backend)</span>
                                         }
-                                        @foreach (var capability in device.OtherCapabilities)
-                                        {
-                                            <span class="text-xs px-2 py-0.5 rounded-full border bg-neon-cyan/10 text-neon-cyan border-neon-cyan/30 font-medium">@capability</span>
-                                        }
                                     </div>
+                                }
+                                else
+                                {
+                                    <span class="text-text-secondary">—</span>
+                                }
+                            </td>
+                            <td class="px-4 py-3">
+                                @if (Model.Recommendations.TryGetValue(device.InstanceId, out var recommended) && recommended.Count > 0)
+                                {
+                                    <ul class="space-y-1">
+                                        @foreach (var rec in recommended)
+                                        {
+                                            <li class="text-xs whitespace-nowrap">
+                                                @if (rec.Installed)
+                                                {
+                                                    <span class="text-neon-green" title="A matching build is installed"><span aria-hidden="true">✓</span><span class="sr-only">Installed:</span> @rec.EngineName · @DevicesListModel.FormatBackend(rec.Backend)</span>
+                                                }
+                                                else
+                                                {
+                                                    <a class="text-neon-cyan hover:underline" asp-page="/Features/Engines/Index" asp-route-engine="@rec.Engine"
+                                                       title="Not installed. Open the Engines page to install it">@rec.EngineName · @DevicesListModel.FormatBackend(rec.Backend)</a>
+                                                }
+                                                @if (rec.Note is { } note)
+                                                {
+                                                    <div class="text-text-secondary whitespace-normal">@note</div>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
                                 }
                                 else
                                 {

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using LR.Application.Services;
 using LR.Core.Interfaces;
 using LR.Core.Models;
+using LR.Core.Services;
 
 namespace LR.Application.Pages.Features.Devices;
 
@@ -14,8 +15,13 @@ public class DevicesListModel : PageModel
     private readonly IComputeDeviceService _deviceService;
     private readonly ISyclKeepAliveSettingsService _keepAliveSettings;
     private readonly SyclKeepAliveService _keepAlive;
+    private readonly IEngineCatalog _engines;
+    private readonly IEngineBuildManager _builds;
 
     public IReadOnlyList<ComputeDevice> Devices { get; set; } = new List<ComputeDevice>();
+
+    /// <summary>Engines known to work on each device, by <see cref="ComputeDevice.InstanceId"/>.</summary>
+    public Dictionary<string, IReadOnlyList<DeviceEngineRecommendation>> Recommendations { get; set; } = new();
 
     public SyclKeepAliveSettings KeepAliveSettings { get; set; } = new();
 
@@ -32,8 +38,11 @@ public class DevicesListModel : PageModel
     [BindProperty]
     public string? KeepAliveExecutablePath { get; set; }
 
-    public DevicesListModel(IComputeDeviceService deviceService, ISyclKeepAliveSettingsService keepAliveSettings, SyclKeepAliveService keepAlive)
+    public DevicesListModel(IComputeDeviceService deviceService, ISyclKeepAliveSettingsService keepAliveSettings, SyclKeepAliveService keepAlive,
+        IEngineCatalog engines, IEngineBuildManager builds)
     {
+        _engines = engines;
+        _builds = builds;
         _deviceService = deviceService;
         _keepAliveSettings = keepAliveSettings;
         _keepAlive = keepAlive;
@@ -42,6 +51,8 @@ public class DevicesListModel : PageModel
     public async Task OnGetAsync()
     {
         Devices = await _deviceService.GetDevicesAsync();
+        var builds = await _builds.GetAllBuildsAsync();
+        Recommendations = Devices.ToDictionary(d => d.InstanceId, d => EngineRecommender.For(d, _engines.All, builds), StringComparer.OrdinalIgnoreCase);
         KeepAliveSettings = await _keepAliveSettings.GetAsync();
         KeepAliveStatus = _keepAlive.Status;
     }

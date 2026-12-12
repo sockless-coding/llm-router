@@ -27,6 +27,9 @@ public static class EngineDisplay
 
     public static string BackendLabel(BackendType b) => b switch
     {
+        BackendType.Cuda => "CUDA",
+        BackendType.Sycl => "SYCL",
+        BackendType.Cpu => "CPU",
         BackendType.Hip => "HIP/ROCm",
         BackendType.OpenVino => "OpenVINO",
         BackendType.OpenCL => "OpenCL",
