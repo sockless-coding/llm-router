@@ -13,6 +13,11 @@
     </span>
 </div>
 
+@if (!Model.Setup.IsComplete)
+{
+    <partial name="~/Shared/_SetupChecklist.cshtml" model="(Model.Setup, Model.SetupDismissed)" />
+}
+
 <!-- Fleet Stats -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
     <!-- Total Servers -->
@@ -112,11 +117,19 @@
         <div class="col-span-full text-center py-16 bg-cyber-card rounded-xl border border-neon-cyan/10">
             <svg class="w-16 h-16 mx-auto text-text-secondary mb-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2m-9-3v4" /></svg>
             <p class="text-text-primary text-lg">No servers configured</p>
+            @if (!Model.Setup.IsDone(LR.Core.Services.SetupStepKey.Engine))
+            {
+                <p class="text-text-secondary text-sm mt-1">A server runs an engine, so install one before creating a server.</p>
+                <partial name="~/Shared/_PrerequisiteHint.cshtml" model="LR.Core.Services.SetupStepKey.Engine" />
+            }
+            else
+            {
             <p class="text-text-secondary text-sm mt-1">Create your first server instance to get started.</p>
             <a href="/Features/Servers/Create" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-lg bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20 transition-all text-sm font-medium">
                 <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                 Create Server
             </a>
+            }
         </div>
     }
 

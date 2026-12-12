@@ -25,6 +25,19 @@
             </div>
         }
 
+        @if (Model.AssistantDraft is { } assistantDraft)
+        {
+            <partial name="~/Shared/_AssistantDraftBanner.cshtml" model="assistantDraft" />
+        }
+
+        @if (!Model.Servers.Any())
+        {
+            <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm text-yellow-200" role="status">
+                A preset belongs to a server, and there are no servers yet.
+                <a href="/Features/Servers/Create" class="underline hover:text-yellow-100">Create a server first</a>, then come back here.
+            </div>
+        }
+
         <partial name="_PresetForm" model="Model" />
 
         <!-- ==================== ACTIONS ==================== -->

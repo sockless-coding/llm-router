@@ -38,8 +38,12 @@ public class PresetCreateModel : PageModel, IPresetFormPageModel
         _templateVariableExtractor = templateVariableExtractor;
     }
 
+    /// <summary>The assistant proposal the form was filled in from (<c>?draft=</c>), shown as a banner.</summary>
+    public LR.Application.Assistant.AssistantDraft? AssistantDraft { get; private set; }
+
     /// <param name="vllmRecipe">A saved vLLM recipe to start from: its settings and model are filled in, on the first vLLM server.</param>
-    public async Task OnGetAsync(Guid? vllmRecipe)
+    /// <param name="draft">An assistant proposal to fill the form in from.</param>
+    public async Task OnGetAsync(Guid? vllmRecipe, Guid? draft, [FromServices] LR.Application.Assistant.AssistantDraftStore drafts)
     {
         Servers = _serverManager.GetAllInstances();
         FallbackCandidates = _presetManager.GetAllPresets();
@@ -54,6 +58,12 @@ public class PresetCreateModel : PageModel, IPresetFormPageModel
             if (Servers.FirstOrDefault(s => s.Engine == ServerEngine.Vllm) is { } server)
                 ViewModel.ServerInstanceId = server.Id;
             StartingRecipeWarnings = recipe.WarningLines.ToList();
+        }
+
+        if (drafts.Get(draft, LR.Application.Assistant.AssistantDraftKind.Preset) is { TargetId: null } proposal)
+        {
+            ViewModelPatcher.Apply(ViewModel, proposal.Values, out _, LR.Application.Assistant.AssistantToolbox.PresetSecretFields);
+            AssistantDraft = proposal;
         }
     }
 

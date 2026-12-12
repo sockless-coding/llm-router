@@ -102,6 +102,12 @@
         <svg class="w-12 h-12 mx-auto text-text-secondary mb-3" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375" /></svg>
         <p class="text-text-secondary">No models registered</p>
         <p class="text-text-secondary text-sm mt-1">Import a local model file or checkpoint folder, or browse Hugging Face to get started.</p>
+        <p class="text-text-secondary text-xs mt-3 max-w-lg mx-auto">
+            New to this? For llama.cpp, pick a GGUF whose size is well under your GPU's VRAM
+            (a Q4_K_M quantization is a good default) and leave room for the context.
+            <a href="/Features/Devices/Index" class="text-neon-cyan hover:underline">Check your VRAM on Devices</a>.
+        </p>
+        <a href="/Features/Models/HuggingFace" class="inline-block mt-3 text-sm text-neon-cyan hover:underline">Browse Hugging Face →</a>
     </div>
 }
 else

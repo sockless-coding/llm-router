@@ -1,0 +1,12 @@
+@using LR.Core.Services
+@using LR.Application.Shared
+@model SetupStepKey
+@{
+    var copy = SetupGuide.For(Model);
+}
+@* Shown in an empty state when the thing on this page can't be made yet: names the earlier setup step and links to it. *@
+<div class="inline-flex flex-col items-center gap-2 mt-4 max-w-lg mx-auto px-4 py-3 rounded-lg bg-neon-cyan/5 border border-neon-cyan/20 text-left">
+    <p class="text-sm text-text-primary"><span class="text-neon-cyan font-semibold">First:</span> @copy.Title.ToLowerInvariant()</p>
+    <p class="text-xs text-text-secondary text-center">@copy.Description</p>
+    <a href="@copy.Href" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/20 transition-all">@copy.Action</a>
+</div>

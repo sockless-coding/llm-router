@@ -32,6 +32,7 @@ public class LRDbContext : DbContext
     public DbSet<Models.VllmRecipe> VllmRecipes => Set<Models.VllmRecipe>();
     public DbSet<Models.DiscoveryExclusion> DiscoveryExclusions => Set<Models.DiscoveryExclusion>();
     public DbSet<Models.SyclKeepAliveSettings> SyclKeepAliveSettings => Set<Models.SyclKeepAliveSettings>();
+    public DbSet<Models.AssistantSettings> AssistantSettings => Set<Models.AssistantSettings>();
 
     public LRDbContext(DbContextOptions<LRDbContext> options) : base(options)
     {
@@ -148,6 +149,12 @@ public class LRDbContext : DbContext
         modelBuilder.Entity<Models.SyclKeepAliveSettings>(entity =>
         {
             entity.ToTable("SyclKeepAliveSettings");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<Models.AssistantSettings>(entity =>
+        {
+            entity.ToTable("AssistantSettings");
             entity.Property(e => e.Id).ValueGeneratedNever();
         });
 

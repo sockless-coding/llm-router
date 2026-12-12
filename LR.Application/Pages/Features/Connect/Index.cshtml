@@ -1,0 +1,244 @@
+@page
+@model LR.Application.Pages.Features.Connect.ConnectModel
+@{
+    ViewData["Title"] = "Connect a Client";
+    ViewData["HelpTopic"] = "connect";
+    var key = Model.RequireApiKey ? "$LR_API_KEY" : "sk-local";
+    var keyPy = Model.RequireApiKey ? "os.environ[\"LR_API_KEY\"]" : "\"sk-local\"";
+    var keyJs = Model.RequireApiKey ? "process.env.LR_API_KEY" : "\"sk-local\"";
+    var card = "bg-cyber-card rounded-xl p-5 border border-neon-cyan/10";
+}
+
+@* Model ids in the snippets are wrapped in .js-model so the picker can swap them. *@
+<p class="text-text-secondary mb-6 max-w-3xl">
+    Any OpenAI-, Claude- or Ollama-compatible client can use the router. Point it at the address below and use a
+    <a href="/Features/Presets/Index" class="text-neon-cyan hover:underline">preset</a> name as the model id.
+    The snippets on this page are filled in with this router's address and presets.
+</p>
+
+<!-- Endpoint + auth -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+    <section class="@card" aria-labelledby="endpointTitle">
+        <h2 id="endpointTitle" class="text-sm font-semibold uppercase tracking-wider text-text-secondary mb-3">Endpoint</h2>
+        <dl class="space-y-2 text-sm">
+            @if (Model.OpenAiEnabled)
+            {
+                <div class="flex flex-wrap gap-x-3"><dt class="text-text-secondary w-36 shrink-0">OpenAI base URL</dt><dd><code class="text-neon-cyan">@Model.BaseUrl/v1</code></dd></div>
+            }
+            @if (Model.ClaudeEnabled)
+            {
+                <div class="flex flex-wrap gap-x-3"><dt class="text-text-secondary w-36 shrink-0">Claude base URL</dt><dd><code class="text-neon-cyan">@Model.BaseUrl</code></dd></div>
+            }
+            @if (Model.OllamaEnabled)
+            {
+                <div class="flex flex-wrap gap-x-3"><dt class="text-text-secondary w-36 shrink-0">Ollama host</dt><dd><code class="text-neon-cyan">@Model.BaseUrl</code></dd></div>
+            }
+        </dl>
+        @if (Model.SplitRoutingPort)
+        {
+            <p class="text-xs text-text-secondary mt-3">
+                The API listens on port <strong>@Model.RoutingPort</strong>, separate from this dashboard (port @Model.DashboardPort),
+                so you can expose the API without exposing the dashboard. Set in <code>Gateway:RoutingPort</code>.
+            </p>
+        }
+        @if (Model.IsLoopbackHost)
+        {
+            <p class="text-xs text-yellow-300/90 mt-3">
+                You opened the dashboard as localhost. From another machine, replace the host with this machine's name or LAN IP,
+                and make sure port @Model.RoutingPort is allowed through the firewall.
+            </p>
+        }
+    </section>
+
+    <section class="@card" aria-labelledby="authTitle">
+        <h2 id="authTitle" class="text-sm font-semibold uppercase tracking-wider text-text-secondary mb-3">Authentication</h2>
+        @if (Model.RequireApiKey)
+        {
+            <p class="text-sm text-text-primary">API keys are <span class="text-neon-green font-semibold">required</span>.</p>
+            <p class="text-xs text-text-secondary mt-1">
+                Send a key as <code>Authorization: Bearer …</code> or <code>x-api-key</code>. The snippets read it from
+                an <code>LR_API_KEY</code> environment variable.
+                @if (!Model.HasApiKeys)
+                {
+                    <span class="text-yellow-300/90">No keys exist yet, so every request will be rejected.</span>
+                }
+            </p>
+            <a href="/Features/ApiKeys/Index" class="inline-block mt-3 text-xs text-neon-cyan hover:underline">Manage API keys →</a>
+        }
+        else
+        {
+            <p class="text-sm text-text-primary">API keys are <span class="text-yellow-300 font-semibold">not required</span>.</p>
+            <p class="text-xs text-text-secondary mt-1">
+                Clients that insist on a key can send any placeholder (the snippets use <code>sk-local</code>). A valid key, if sent,
+                still limits which presets the client sees. Turn on <em>Require API key</em> in
+                <a href="/Features/Settings/Index" class="text-neon-cyan hover:underline">Settings</a> before exposing the API to other machines.
+            </p>
+        }
+    </section>
+</div>
+
+<!-- Model picker -->
+<section class="@card mb-6" aria-labelledby="modelTitle">
+    <div class="flex flex-wrap items-center gap-3">
+        <h2 id="modelTitle" class="text-sm font-semibold uppercase tracking-wider text-text-secondary">Model id</h2>
+        @if (Model.ChatModelIds.Count > 0)
+        {
+            <label for="connectModel" class="sr-only">Model used in the snippets</label>
+            <select id="connectModel" class="text-sm rounded-lg px-3 py-1.5 border bg-cyber-surface text-text-primary border-gray-600/40"
+                    onchange="setConnectModel(this.value)">
+                @foreach (var id in Model.ChatModelIds)
+                {
+                    <option value="@id">@id</option>
+                }
+            </select>
+            <span class="text-xs text-text-secondary">Chat preset names and their aliases. <code>GET /v1/models</code> lists them for clients too.</span>
+        }
+        else
+        {
+            <span class="text-sm text-text-secondary">
+                No chat presets yet, so the snippets use a placeholder.
+                <a href="/Features/Presets/Create" class="text-neon-cyan hover:underline">Create a preset</a>.
+            </span>
+        }
+    </div>
+</section>
+
+<!-- Snippets -->
+<div class="space-y-4">
+    @if (Model.OpenAiEnabled)
+    {
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">curl (OpenAI Chat Completions)</h3>
+            <p class="text-xs text-text-secondary mt-1 mb-3">Quickest check that routing works. The first request may take a while if the preset's server has to start.</p>
+            <div class="connect-snippet relative">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code>curl @Model.BaseUrl/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer @key" \
+  -d '{"model": "<span class="js-model">@Model.DefaultModel</span>", "messages": [{"role": "user", "content": "Hello!"}]}'</code></pre>
+            </div>
+        </section>
+
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">Python (openai SDK)</h3>
+            <div class="connect-snippet relative mt-3">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code>import os
+from openai import OpenAI
+
+client = OpenAI(base_url="@Model.BaseUrl/v1", api_key=@keyPy)
+reply = client.chat.completions.create(
+    model="<span class="js-model">@Model.DefaultModel</span>",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+print(reply.choices[0].message.content)</code></pre>
+            </div>
+        </section>
+
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">JavaScript / TypeScript (openai SDK)</h3>
+            <div class="connect-snippet relative mt-3">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code>import OpenAI from "openai";
+
+const client = new OpenAI({ baseURL: "@Model.BaseUrl/v1", apiKey: @keyJs });
+const reply = await client.chat.completions.create({
+  model: "<span class="js-model">@Model.DefaultModel</span>",
+  messages: [{ role: "user", content: "Hello!" }],
+});
+console.log(reply.choices[0].message.content);</code></pre>
+            </div>
+        </section>
+    }
+
+    @if (Model.ClaudeEnabled)
+    {
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">Claude Code and Anthropic SDK clients</h3>
+            <p class="text-xs text-text-secondary mt-1 mb-3">
+                Set these before starting the client. A preset alias like <code>claude-*</code> catches the model ids
+                such clients ask for by default, so you don't have to rename anything.
+            </p>
+            <div class="connect-snippet relative">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code># bash / zsh
+export ANTHROPIC_BASE_URL="@Model.BaseUrl"
+export ANTHROPIC_AUTH_TOKEN="@key"
+export ANTHROPIC_MODEL="<span class="js-model">@Model.DefaultModel</span>"
+
+# PowerShell
+$env:ANTHROPIC_BASE_URL = "@Model.BaseUrl"
+$env:ANTHROPIC_AUTH_TOKEN = "@(Model.RequireApiKey ? "$env:LR_API_KEY" : "sk-local")"
+$env:ANTHROPIC_MODEL = "<span class="js-model">@Model.DefaultModel</span>"</code></pre>
+            </div>
+        </section>
+    }
+
+    @if (Model.OllamaEnabled)
+    {
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">Ollama clients (Open WebUI, editors, CLI tools)</h3>
+            <p class="text-xs text-text-secondary mt-1 mb-3">
+                Point the client's Ollama URL at the router. Presets show up in its model list via <code>/api/tags</code>.
+            </p>
+            <div class="connect-snippet relative">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code>export OLLAMA_HOST="@Model.BaseUrl"
+curl $OLLAMA_HOST/api/tags</code></pre>
+            </div>
+        </section>
+    }
+
+    @if (Model.OpenAiEnabled && Model.EmbeddingModelId is not null)
+    {
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">Embeddings</h3>
+            <div class="connect-snippet relative mt-3">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code>curl @Model.BaseUrl/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer @key" \
+  -d '{"model": "@Model.EmbeddingModelId", "input": "The quick brown fox"}'</code></pre>
+            </div>
+        </section>
+    }
+
+    @if (Model.OpenAiEnabled && Model.ImageModelId is not null)
+    {
+        <section class="@card">
+            <h3 class="text-base font-semibold text-text-primary">Image generation</h3>
+            <div class="connect-snippet relative mt-3">
+<pre class="text-xs bg-cyber-surface rounded-lg p-4 overflow-x-auto border border-gray-700/40"><code>curl @Model.BaseUrl/v1/images/generations \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer @key" \
+  -d '{"model": "@Model.ImageModelId", "prompt": "a lighthouse at dusk, oil painting", "size": "1024x1024"}'</code></pre>
+            </div>
+        </section>
+    }
+
+    @if (!Model.OpenAiEnabled || !Model.ClaudeEnabled || !Model.OllamaEnabled)
+    {
+        <p class="text-xs text-text-secondary">
+            Some protocols are turned off in <code>Gateway:EnabledProtocols</code>, so their snippets are hidden.
+        </p>
+    }
+</div>
+
+<script>
+    (function () {
+        // Copy buttons on every snippet (copies the visible text, so a swapped model id is included).
+        document.querySelectorAll('.connect-snippet').forEach(function (wrap) {
+            if (wrap.querySelector('.connect-copy')) return;
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'connect-copy absolute top-2 right-2 text-xs px-2 py-1 rounded border border-gray-600/40 text-text-secondary hover:text-neon-cyan bg-cyber-card';
+            btn.textContent = 'Copy';
+            btn.addEventListener('click', function () {
+                var text = wrap.querySelector('code').innerText;
+                navigator.clipboard.writeText(text).then(function () {
+                    btn.textContent = 'Copied';
+                    setTimeout(function () { btn.textContent = 'Copy'; }, 1500);
+                });
+            });
+            wrap.appendChild(btn);
+        });
+    })();
+
+    function setConnectModel(id) {
+        document.querySelectorAll('.js-model').forEach(function (el) { el.textContent = id; });
+    }
+</script>
