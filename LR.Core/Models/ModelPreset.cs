@@ -253,6 +253,33 @@ public class ModelPreset
     /// </summary>
     public int? FitCtx { get; set; }
 
+    /// <summary>
+    /// Keep the dense FFN weights of the first N layers on the CPU (--n-cpu-ffn); the dense-model
+    /// counterpart of <see cref="NCpuMoe"/>.
+    /// </summary>
+    public int? NCpuFfn { get; set; }
+
+    /// <summary>
+    /// GPU cache in MiB for the MoE experts kept on the CPU (--moe-cache-mib). 0 = disabled.
+    /// </summary>
+    public int? MoeCacheMib { get; set; }
+
+    /// <summary>
+    /// Share (0–1) of MoE cache misses the CPU computes instead of uploading the experts once the
+    /// cache is full (--moe-cache-cpu-share).
+    /// </summary>
+    public float? MoeCacheCpuShare { get; set; }
+
+    /// <summary>
+    /// Offload host tensor operations to the device (--op-offload / --no-op-offload). Default: on.
+    /// </summary>
+    public bool? OpOffload { get; set; }
+
+    /// <summary>
+    /// Bypass the host buffer so extra buffer types can be used (--no-host).
+    /// </summary>
+    public bool? NoHost { get; set; }
+
     // ==================== ADVANCED: Memory ====================
 
     /// <summary>
@@ -265,6 +292,12 @@ public class ModelPreset
     /// Max cache size in MiB (-cram). -1 = no limit, 0 = disable.
     /// </summary>
     public int? CacheRam { get; set; }
+
+    /// <summary>
+    /// On-demand reading of tensors such as per-layer embeddings (--lazy-mode): on/auto/off.
+    /// </summary>
+    [MaxLength(16)]
+    public string? LazyMode { get; set; }
 
     // ==================== ADVANCED: RoPE Scaling ====================
 
@@ -412,6 +445,21 @@ public class ModelPreset
     /// </summary>
     public float? DynatempExp { get; set; }
 
+    /// <summary>
+    /// Adaptive-p sampler target probability (--adaptive-target). Negative = disabled.
+    /// </summary>
+    public float? AdaptiveTarget { get; set; }
+
+    /// <summary>
+    /// Adaptive-p decay rate (--adaptive-decay), 0–0.99.
+    /// </summary>
+    public float? AdaptiveDecay { get; set; }
+
+    /// <summary>
+    /// Run sampling on the backend device (--backend-sampling, experimental).
+    /// </summary>
+    public bool? BackendSampling { get; set; }
+
     // ==================== ADVANCED: Speculative Decoding ====================
 
     /// <summary>
@@ -483,6 +531,43 @@ public class ModelPreset
     /// CPU threads for draft model.
     /// </summary>
     public int? SpecDraftThreads { get; set; }
+
+    /// <summary>
+    /// Batch/prompt-processing threads for the draft model (--spec-draft-threads-batch).
+    /// </summary>
+    public int? SpecDraftThreadsBatch { get; set; }
+
+    /// <summary>
+    /// Physical batch size of the draft context (--spec-draft-n-ubatch); smaller spares VRAM.
+    /// </summary>
+    public int? SpecDraftNUbatch { get; set; }
+
+    /// <summary>
+    /// How the draft is sampled (--spec-draft-sampling): greedy or probabilistic.
+    /// </summary>
+    [MaxLength(16)]
+    public string? SpecDraftSampling { get; set; }
+
+    /// <summary>
+    /// Offload draft sampling to the backend (--spec-draft-backend-sampling / --no-...). Default: on.
+    /// </summary>
+    public bool? SpecDraftBackendSampling { get; set; }
+
+    /// <summary>
+    /// Keep all of the draft model's MoE weights on the CPU (--spec-draft-cpu-moe).
+    /// </summary>
+    public bool? SpecDraftCpuMoe { get; set; }
+
+    /// <summary>
+    /// Keep the draft model's MoE weights of the first N layers on the CPU (--spec-draft-n-cpu-moe).
+    /// </summary>
+    public int? SpecDraftNCpuMoe { get; set; }
+
+    /// <summary>
+    /// Tensor buffer-type overrides for the draft model (--spec-draft-override-tensor).
+    /// </summary>
+    [MaxLength(1024)]
+    public string? SpecDraftOverrideTensor { get; set; }
 
     // ==================== ADVANCED: Server ====================
 
@@ -730,12 +815,12 @@ public class ModelPreset
     public string? ModelTags { get; set; }
 
     /// <summary>
-    /// Restrict the server to embeddings-only mode (--embeddings / --no-embeddings).
+    /// Restrict the server to embeddings-only mode (--embeddings; off is the default and has no flag).
     /// </summary>
     public bool? Embeddings { get; set; }
 
     /// <summary>
-    /// Enable the rerank endpoint (--reranking / --no-reranking).
+    /// Enable the rerank endpoint (--reranking; off is the default and has no flag).
     /// </summary>
     public bool? Reranking { get; set; }
 
@@ -756,17 +841,17 @@ public class ModelPreset
     public bool? SlotsEndpoint { get; set; }
 
     /// <summary>
-    /// Enable the Prometheus /metrics endpoint (--metrics / --no-metrics).
+    /// Enable the Prometheus /metrics endpoint (--metrics). Null = on: the router reads it.
     /// </summary>
     public bool? MetricsEndpoint { get; set; }
 
     /// <summary>
-    /// Allow changing global properties via POST /props (--props / --no-props).
+    /// Allow changing global properties via POST /props (--props; off is the default and has no flag).
     /// </summary>
     public bool? PropsEndpoint { get; set; }
 
     /// <summary>
-    /// Enable the built-in web UI (--webui / --no-webui).
+    /// Enable the built-in web UI (--webui / --no-webui). Null = off: the router is the only client.
     /// </summary>
     public bool? WebUi { get; set; }
 
@@ -818,6 +903,17 @@ public class ModelPreset
     /// Per-slot context size limit when using a unified KV buffer (--kv-unified-per-slot).
     /// </summary>
     public int? KvUnifiedPerSlot { get; set; }
+
+    /// <summary>
+    /// Minimum spacing in tokens between context checkpoints (--checkpoint-min-step). 0 = no minimum.
+    /// </summary>
+    public int? CheckpointMinStep { get; set; }
+
+    /// <summary>
+    /// Allow media URLs (image_url etc.) that point at local or private addresses
+    /// (--media-allow-private-urls).
+    /// </summary>
+    public bool? MediaAllowPrivateUrls { get; set; }
 
     /// <summary>
     /// Max context checkpoints kept per slot (-ctxcp, --ctx-checkpoints).
@@ -1034,6 +1130,13 @@ public class ModelPreset
     public Dictionary<string, string> Flags { get; set; } = new();
 
     // ==================== NAVIGATION ====================
+
+    /// <summary>
+    /// Extra llama-server arguments appended after every generated one, for flags the form has no
+    /// field for. Split like a shell command line: whitespace separates, quotes group.
+    /// </summary>
+    [Column(TypeName = "TEXT")]
+    public string? ExtraArgs { get; set; }
 
     /// <summary>
     /// Settings that only one engine understands, keyed <c>&lt;engine&gt;.&lt;setting&gt;</c> (e.g.

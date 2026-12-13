@@ -70,10 +70,18 @@ public class LlamaCppArgBuilder
             args.Add("--cpu-moe");
         AddIntArg(args, "--n-cpu-moe", preset.NCpuMoe);
         AddArgIfSet(args, "--override-tensor", preset.OverrideTensor);
+        AddIntArg(args, "--n-cpu-ffn", preset.NCpuFfn);
+        AddIntArg(args, "--moe-cache-mib", preset.MoeCacheMib);
+        AddFloatArg(args, "--moe-cache-cpu-share", preset.MoeCacheCpuShare);
+        if (preset.OpOffload.HasValue)
+            args.Add(preset.OpOffload.Value ? "--op-offload" : "--no-op-offload");
+        if (preset.NoHost == true)
+            args.Add("--no-host");
 
         // --- Advanced: Memory ---
         AddArgIfSet(args, "--load-mode", preset.LoadMode);
         AddIntArg(args, "--cache-ram", preset.CacheRam);
+        AddArgIfSet(args, "--lazy-mode", preset.LazyMode);
 
         // --- Advanced: RoPE Scaling ---
         AddArgIfSet(args, "--rope-scaling", preset.RopeScalingType);
@@ -105,6 +113,10 @@ public class LlamaCppArgBuilder
         AddFloatArg(args, "--mirostat-lr", preset.MirostatEta);
         AddFloatArg(args, "--dynatemp-range", preset.DynatempRange);
         AddFloatArg(args, "--dynatemp-exp", preset.DynatempExp);
+        AddFloatArg(args, "--adaptive-target", preset.AdaptiveTarget);
+        AddFloatArg(args, "--adaptive-decay", preset.AdaptiveDecay);
+        if (preset.BackendSampling == true)
+            args.Add("--backend-sampling");
 
         // --- Advanced: Speculative Decoding ---
         AddArgIfSet(args, "--spec-draft-model", preset.SpecDraftModel);
@@ -118,6 +130,15 @@ public class LlamaCppArgBuilder
         AddArgIfSet(args, "--cache-type-v-draft", preset.SpecDraftTypeV);
         AddIntArg(args, "--gpu-layers-draft", preset.SpecDraftGpuLayers);
         AddIntArg(args, "--spec-draft-threads", preset.SpecDraftThreads);
+        AddIntArg(args, "--spec-draft-threads-batch", preset.SpecDraftThreadsBatch);
+        AddIntArg(args, "--spec-draft-n-ubatch", preset.SpecDraftNUbatch);
+        AddArgIfSet(args, "--spec-draft-sampling", preset.SpecDraftSampling);
+        if (preset.SpecDraftBackendSampling.HasValue)
+            args.Add(preset.SpecDraftBackendSampling.Value ? "--spec-draft-backend-sampling" : "--no-spec-draft-backend-sampling");
+        if (preset.SpecDraftCpuMoe == true)
+            args.Add("--spec-draft-cpu-moe");
+        AddIntArg(args, "--spec-draft-n-cpu-moe", preset.SpecDraftNCpuMoe);
+        AddArgIfSet(args, "--spec-draft-override-tensor", preset.SpecDraftOverrideTensor);
 
         // --- Advanced: Server ---
         AddArgIfSet(args, "--host", preset.Host);
@@ -178,20 +199,23 @@ public class LlamaCppArgBuilder
         // --- Advanced: Server Behavior & Endpoints ---
         AddArgIfSet(args, "--alias", preset.ModelAlias);
         AddArgIfSet(args, "--tags", preset.ModelTags);
-        if (preset.Embeddings.HasValue)
-            args.Add(preset.Embeddings.Value ? "--embeddings" : "--no-embeddings");
-        if (preset.Reranking.HasValue)
-            args.Add(preset.Reranking.Value ? "--reranking" : "--no-reranking");
+        // llama-server has no --no-embeddings / --no-reranking / --no-props (it rejects them as
+        // invalid arguments), and off is the default, so "disabled" emits nothing.
+        if (preset.Embeddings == true)
+            args.Add("--embeddings");
+        if (preset.Reranking == true)
+            args.Add("--reranking");
         AddArgIfSet(args, "--pooling", preset.Pooling);
         AddIntArg(args, "--embd-normalize", preset.EmbdNormalize);
         if (preset.SlotsEndpoint.HasValue)
             args.Add(preset.SlotsEndpoint.Value ? "--slots" : "--no-slots");
-        if (preset.MetricsEndpoint.HasValue && preset.MetricsEndpoint.Value)
+        // Router defaults, used when the preset leaves the field empty: the router reads /metrics
+        // (KV-cache usage for context-aware queuing) and is the only client, so the web UI is off.
+        if (preset.MetricsEndpoint ?? true)
             args.Add("--metrics");
-        if (preset.PropsEndpoint.HasValue)
-            args.Add(preset.PropsEndpoint.Value ? "--props" : "--no-props");
-        if (preset.WebUi.HasValue)
-            args.Add(preset.WebUi.Value ? "--webui" : "--no-webui");
+        if (preset.PropsEndpoint == true)
+            args.Add("--props");
+        args.Add(preset.WebUi == true ? "--webui" : "--no-webui");
         AddArgIfSet(args, "--api-prefix", preset.ApiPrefix);
         AddIntArg(args, "--threads-http", preset.ThreadsHttp);
         AddIntArg(args, "--sse-ping-interval", preset.SsePingInterval);
@@ -205,6 +229,9 @@ public class LlamaCppArgBuilder
             args.Add(preset.CacheIdleSlots.Value ? "--cache-idle-slots" : "--no-cache-idle-slots");
         AddIntArg(args, "--kv-unified-per-slot", preset.KvUnifiedPerSlot);
         AddIntArg(args, "--ctx-checkpoints", preset.CtxCheckpoints);
+        AddIntArg(args, "--checkpoint-min-step", preset.CheckpointMinStep);
+        if (preset.MediaAllowPrivateUrls == true)
+            args.Add("--media-allow-private-urls");
         if (preset.Warmup.HasValue)
             args.Add(preset.Warmup.Value ? "--warmup" : "--no-warmup");
         if (preset.SpmInfill.HasValue && preset.SpmInfill.Value)
@@ -249,7 +276,59 @@ public class LlamaCppArgBuilder
         foreach (var flag in preset.Flags)
             args.Add(flag.Key);
 
+        // --- Extra arguments, last so they can add any flag the form has no field for ---
+        args.AddRange(SplitCommandLine(preset.ExtraArgs));
+
         return args;
+    }
+
+    /// <summary>
+    /// Splits a command line like a shell would, for <see cref="ModelPreset.ExtraArgs"/>: whitespace
+    /// separates arguments, single or double quotes group (and are removed), and a backslash before a
+    /// quote escapes it. Any other backslash is kept, so Windows paths need no escaping.
+    /// </summary>
+    public static List<string> SplitCommandLine(string? line)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(line))
+            return result;
+
+        var current = new System.Text.StringBuilder();
+        var inToken = false;
+        char? quote = null;
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+            if (c == '\\' && i + 1 < line.Length && line[i + 1] is '"' or '\'')
+            {
+                current.Append(line[++i]);
+                inToken = true;
+            }
+            else if (quote is not null)
+            {
+                if (c == quote) quote = null;
+                else current.Append(c);
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+                inToken = true;
+            }
+            else if (char.IsWhiteSpace(c))
+            {
+                if (inToken) result.Add(current.ToString());
+                current.Clear();
+                inToken = false;
+            }
+            else
+            {
+                current.Append(c);
+                inToken = true;
+            }
+        }
+        if (inToken)
+            result.Add(current.ToString());
+        return result;
     }
 
     private static void AddArgIfSet(List<string> args, string name, string? value)

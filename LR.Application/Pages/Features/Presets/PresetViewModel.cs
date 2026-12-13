@@ -78,10 +78,16 @@ public class PresetViewModel
     public bool? CpuMoe { get; set; }
     public int? NCpuMoe { get; set; }
     public string? OverrideTensor { get; set; }
+    public int? NCpuFfn { get; set; }
+    public int? MoeCacheMib { get; set; }
+    public float? MoeCacheCpuShare { get; set; }
+    public bool? OpOffload { get; set; }
+    public bool? NoHost { get; set; }
 
     // Advanced: Memory
     public string? LoadMode { get; set; }
     public int? CacheRam { get; set; }
+    public string? LazyMode { get; set; }
 
     // Advanced: RoPE Scaling
     public string? RopeScalingType { get; set; }
@@ -113,6 +119,9 @@ public class PresetViewModel
     public float? MirostatEta { get; set; }
     public float? DynatempRange { get; set; }
     public float? DynatempExp { get; set; }
+    public float? AdaptiveTarget { get; set; }
+    public float? AdaptiveDecay { get; set; }
+    public bool? BackendSampling { get; set; }
 
     // Advanced: Speculative Decoding
     public Guid? SpecDraftModelId { get; set; }
@@ -127,6 +136,13 @@ public class PresetViewModel
     public string? SpecDraftTypeV { get; set; }
     public int? SpecDraftGpuLayers { get; set; }
     public int? SpecDraftThreads { get; set; }
+    public int? SpecDraftThreadsBatch { get; set; }
+    public int? SpecDraftNUbatch { get; set; }
+    public string? SpecDraftSampling { get; set; }
+    public bool? SpecDraftBackendSampling { get; set; }
+    public bool? SpecDraftCpuMoe { get; set; }
+    public int? SpecDraftNCpuMoe { get; set; }
+    public string? SpecDraftOverrideTensor { get; set; }
 
     // Advanced: Server
     public string? Host { get; set; }
@@ -193,6 +209,9 @@ public class PresetViewModel
     public bool? SwaFull { get; set; }
     public bool? CacheIdleSlots { get; set; }
     public int? KvUnifiedPerSlot { get; set; }
+    public int? CheckpointMinStep { get; set; }
+    public bool? MediaAllowPrivateUrls { get; set; }
+    public string? ExtraArgs { get; set; }
     public int? CtxCheckpoints { get; set; }
     public bool? Warmup { get; set; }
     public bool? SpmInfill { get; set; }
