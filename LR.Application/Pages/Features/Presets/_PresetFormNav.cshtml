@@ -1,28 +1,33 @@
 @model LR.Application.Pages.Features.Presets.IPresetFormPageModel
 @{
-    var sections = new (string Id, string Label)[]
+    // null id = a group heading. The order follows the form.
+    var sections = new (string? Id, string Label)[]
     {
         ("section-identity", "Identity"),
+        ("section-companions", "Vision & Speculative"),
         ("section-strata", "Strata"),
         ("section-diffusion", "Diffusion"),
         ("section-vllm", "vLLM"),
         ("section-tensorfold", "TensorFold"),
-        ("section-core", "Core Settings"),
+        ("section-core", "Performance"),
         ("section-sampling", "Sampling"),
-        ("section-generation", "Generation"),
-        ("section-gpu", "GPU / Device"),
-        ("section-memory", "Memory"),
-        ("section-rope", "RoPE Scaling"),
-        ("section-sampling-ext", "Sampling (Extended)"),
-        ("section-speculative", "Speculative Decoding"),
-        ("section-server", "Server"),
-        ("section-reasoning", "Reasoning"),
-        ("section-multimodal", "Multimodal"),
-        ("section-lora", "LoRA & Control Vectors"),
-        ("section-behavior", "Server Behavior & Endpoints"),
-        ("section-security", "Security & CORS"),
-        ("section-logging", "Logging"),
+        ("section-thinking", "Thinking"),
+        ("section-embeddings", "Embeddings & Reranking"),
+        (null, "Advanced"),
+        ("section-routing", "Routing & Scheduling"),
+        ("section-generation", "Generation & Batching"),
+        ("section-gpu", "GPU & Memory"),
+        ("section-context", "Context & Caching"),
+        ("section-sampling-ext", "More Sampling"),
+        ("section-speculative", "Speculative Tuning"),
+        ("section-reasoning", "More Thinking"),
+        ("section-multimodal", "Image & Video Input"),
         ("section-chat-template", "Chat Template"),
+        ("section-lora", "LoRA & Control Vectors"),
+        ("section-rope", "RoPE & YaRN"),
+        ("section-server", "Server & Endpoints"),
+        ("section-logging", "Logging"),
+        ("section-extra-args", "Extra Arguments"),
     };
 }
 
@@ -31,8 +36,13 @@
         <nav id="preset-section-nav" class="space-y-0.5 text-sm">
             @foreach (var (id, label) in sections)
             {
+                if (id is null)
+                {
+                    <div class="px-2 pt-3 pb-1 mt-2 border-t border-gray-600/20 text-[10px] font-semibold uppercase tracking-wide text-text-secondary">@label</div>
+                    continue;
+                }
                 <a href="#@id" data-section="@id"
-                   class="preset-nav-link block px-2 py-1 rounded text-text-secondary hover:text-text-primary hover:bg-neon-magenta/10 transition-colors truncate">@label</a>
+                   class="preset-nav-link flex items-center gap-2 px-2 py-1 rounded text-text-secondary hover:text-text-primary hover:bg-neon-magenta/10 transition-colors"><span class="truncate">@label</span><span class="preset-nav-badge hidden ml-auto text-[10px] text-neon-magenta"></span></a>
             }
         </nav>
 
@@ -81,6 +91,23 @@
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         history.replaceState(null, '', '#' + a.dataset.section);
     }));
+
+    // --- "N set" badges: how many fields of each Advanced group hold a value, on the group's header
+    // and its nav link, so a collapsed group never hides what's configured in it.
+    const countSet = section => [...section.querySelectorAll('input[name^="ViewModel."], select[name^="ViewModel."], textarea[name^="ViewModel."]')]
+        .filter(el => el.type !== 'hidden' && (el.type === 'checkbox' ? el.checked : el.value.trim() !== '')).length;
+    function refreshBadges() {
+        document.querySelectorAll('details[data-advanced]').forEach(section => {
+            const n = countSet(section);
+            const badge = section.querySelector('.preset-set-badge');
+            if (badge) { badge.textContent = n ? `${n} set` : ''; badge.classList.toggle('hidden', !n); }
+            const navBadge = nav.querySelector(`[data-section="${section.id}"] .preset-nav-badge`);
+            if (navBadge) { navBadge.textContent = n ? String(n) : ''; navBadge.classList.toggle('hidden', !n); }
+        });
+    }
+    form.addEventListener('input', refreshBadges);
+    form.addEventListener('change', refreshBadges);
+    refreshBadges();
 
     // --- Live command preview: debounced POST to the page's Preview handler ---
     if (!preview) return;

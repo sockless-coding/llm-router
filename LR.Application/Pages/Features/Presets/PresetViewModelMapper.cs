@@ -55,8 +55,14 @@ public static class PresetViewModelMapper
         viewModel.CpuMoe = preset.CpuMoe;
         viewModel.NCpuMoe = preset.NCpuMoe;
         viewModel.OverrideTensor = preset.OverrideTensor;
+        viewModel.NCpuFfn = preset.NCpuFfn;
+        viewModel.MoeCacheMib = preset.MoeCacheMib;
+        viewModel.MoeCacheCpuShare = preset.MoeCacheCpuShare;
+        viewModel.OpOffload = preset.OpOffload;
+        viewModel.NoHost = preset.NoHost;
         viewModel.LoadMode = preset.LoadMode;
         viewModel.CacheRam = preset.CacheRam;
+        viewModel.LazyMode = preset.LazyMode;
         viewModel.RopeScalingType = preset.RopeScalingType;
         viewModel.RopeScale = preset.RopeScale;
         viewModel.RopeFreqBase = preset.RopeFreqBase;
@@ -84,6 +90,9 @@ public static class PresetViewModelMapper
         viewModel.MirostatEta = preset.MirostatEta;
         viewModel.DynatempRange = preset.DynatempRange;
         viewModel.DynatempExp = preset.DynatempExp;
+        viewModel.AdaptiveTarget = preset.AdaptiveTarget;
+        viewModel.AdaptiveDecay = preset.AdaptiveDecay;
+        viewModel.BackendSampling = preset.BackendSampling;
         viewModel.SpecDraftModelId = preset.SpecDraftModelId;
         // Same override-display convention as ModelPath: only show the raw path when there's no
         // registry link, otherwise the manual-override field would look active when it isn't.
@@ -98,6 +107,13 @@ public static class PresetViewModelMapper
         viewModel.SpecDraftTypeV = preset.SpecDraftTypeV;
         viewModel.SpecDraftGpuLayers = preset.SpecDraftGpuLayers;
         viewModel.SpecDraftThreads = preset.SpecDraftThreads;
+        viewModel.SpecDraftThreadsBatch = preset.SpecDraftThreadsBatch;
+        viewModel.SpecDraftNUbatch = preset.SpecDraftNUbatch;
+        viewModel.SpecDraftSampling = preset.SpecDraftSampling;
+        viewModel.SpecDraftBackendSampling = preset.SpecDraftBackendSampling;
+        viewModel.SpecDraftCpuMoe = preset.SpecDraftCpuMoe;
+        viewModel.SpecDraftNCpuMoe = preset.SpecDraftNCpuMoe;
+        viewModel.SpecDraftOverrideTensor = preset.SpecDraftOverrideTensor;
         viewModel.Host = preset.Host;
         viewModel.Port = preset.Port;
         viewModel.Parallel = preset.Parallel;
@@ -154,6 +170,9 @@ public static class PresetViewModelMapper
         viewModel.SwaFull = preset.SwaFull;
         viewModel.CacheIdleSlots = preset.CacheIdleSlots;
         viewModel.KvUnifiedPerSlot = preset.KvUnifiedPerSlot;
+        viewModel.CheckpointMinStep = preset.CheckpointMinStep;
+        viewModel.MediaAllowPrivateUrls = preset.MediaAllowPrivateUrls;
+        viewModel.ExtraArgs = preset.ExtraArgs;
         viewModel.CtxCheckpoints = preset.CtxCheckpoints;
         viewModel.Warmup = preset.Warmup;
         viewModel.SpmInfill = preset.SpmInfill;
@@ -231,8 +250,14 @@ public static class PresetViewModelMapper
         entity.CpuMoe = viewModel.CpuMoe;
         entity.NCpuMoe = viewModel.NCpuMoe;
         entity.OverrideTensor = viewModel.OverrideTensor;
+        entity.NCpuFfn = viewModel.NCpuFfn;
+        entity.MoeCacheMib = viewModel.MoeCacheMib;
+        entity.MoeCacheCpuShare = viewModel.MoeCacheCpuShare;
+        entity.OpOffload = viewModel.OpOffload;
+        entity.NoHost = viewModel.NoHost;
         entity.LoadMode = viewModel.LoadMode;
         entity.CacheRam = viewModel.CacheRam;
+        entity.LazyMode = viewModel.LazyMode;
         entity.RopeScalingType = viewModel.RopeScalingType;
         entity.RopeScale = viewModel.RopeScale;
         entity.RopeFreqBase = viewModel.RopeFreqBase;
@@ -260,6 +285,9 @@ public static class PresetViewModelMapper
         entity.MirostatEta = viewModel.MirostatEta;
         entity.DynatempRange = viewModel.DynatempRange;
         entity.DynatempExp = viewModel.DynatempExp;
+        entity.AdaptiveTarget = viewModel.AdaptiveTarget;
+        entity.AdaptiveDecay = viewModel.AdaptiveDecay;
+        entity.BackendSampling = viewModel.BackendSampling;
         // Same precedence rule as the main model: a filled-in manual override wins over the link.
         entity.SpecDraftModelId = string.IsNullOrWhiteSpace(viewModel.SpecDraftModel) ? viewModel.SpecDraftModelId : null;
         entity.SpecDraftModel = viewModel.SpecDraftModel;
@@ -273,6 +301,13 @@ public static class PresetViewModelMapper
         entity.SpecDraftTypeV = viewModel.SpecDraftTypeV;
         entity.SpecDraftGpuLayers = viewModel.SpecDraftGpuLayers;
         entity.SpecDraftThreads = viewModel.SpecDraftThreads;
+        entity.SpecDraftThreadsBatch = viewModel.SpecDraftThreadsBatch;
+        entity.SpecDraftNUbatch = viewModel.SpecDraftNUbatch;
+        entity.SpecDraftSampling = viewModel.SpecDraftSampling;
+        entity.SpecDraftBackendSampling = viewModel.SpecDraftBackendSampling;
+        entity.SpecDraftCpuMoe = viewModel.SpecDraftCpuMoe;
+        entity.SpecDraftNCpuMoe = viewModel.SpecDraftNCpuMoe;
+        entity.SpecDraftOverrideTensor = viewModel.SpecDraftOverrideTensor;
         entity.Host = viewModel.Host;
         entity.Port = viewModel.Port;
         entity.Parallel = viewModel.Parallel;
@@ -330,6 +365,9 @@ public static class PresetViewModelMapper
         entity.SwaFull = viewModel.SwaFull;
         entity.CacheIdleSlots = viewModel.CacheIdleSlots;
         entity.KvUnifiedPerSlot = viewModel.KvUnifiedPerSlot;
+        entity.CheckpointMinStep = viewModel.CheckpointMinStep;
+        entity.MediaAllowPrivateUrls = viewModel.MediaAllowPrivateUrls;
+        entity.ExtraArgs = viewModel.ExtraArgs;
         entity.CtxCheckpoints = viewModel.CtxCheckpoints;
         entity.Warmup = viewModel.Warmup;
         entity.SpmInfill = viewModel.SpmInfill;

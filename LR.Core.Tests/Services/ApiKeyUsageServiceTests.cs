@@ -207,9 +207,7 @@ public class ApiKeyUsageBackfillMigrationTests
         var serverId = Guid.NewGuid();
         await context.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF;");
         await context.Database.ExecuteSqlAsync($"INSERT INTO ApiKeys (Id, Name, KeyHash, KeyPrefix, IsEnabled, AllowAllModels, CreatedAt) VALUES ({keyId}, 'alpha', 'h', 'lr-alph', 1, 1, '2026-11-01T00:00:00.0000000+00:00')");
-        var preset = new ModelPreset { Id = presetId, Name = "llama" };
-        context.ModelPresets.Add(preset);
-        await context.SaveChangesAsync();
+        await InsertPresetAsync(context, presetId, "llama");
         foreach (var (ts, key, p, gen) in new (string, Guid?, int, int)[]
         {
             ("2026-11-14T10:05:00.0000000Z", keyId, 100, 10),
@@ -242,5 +240,48 @@ public class ApiKeyUsageBackfillMigrationTests
         await new ApiKeyUsageService(context).RecordAsync(keyId, "llama", presetId, 1, 1, DateTimeOffset.Parse("2026-11-14T10:50:00Z"));
         var updated = await context.ApiKeyUsageHourly.AsNoTracking().SingleAsync(r => r.ApiKeyId == keyId && r.HourStart == DateTimeOffset.Parse("2026-11-14T10:00:00Z"));
         Assert.Equal(3, updated.RequestCount);
+    }
+
+    /// <summary>
+    /// Inserts a preset row into the ModelPresets table as it is at the migrated-to schema, not as
+    /// the current <see cref="ModelPreset"/> maps it: saving the entity through EF would name every
+    /// column added since, which the older table doesn't have. Columns that are NOT NULL without a
+    /// default get a placeholder of their type.
+    /// </summary>
+    private static async Task InsertPresetAsync(LRDbContext context, Guid id, string name)
+    {
+        var columns = new List<(string Name, string Type)>();
+        var connection = context.Database.GetDbConnection();
+        using (var pragma = connection.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA table_info(ModelPresets)";
+            using var reader = await pragma.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var notNull = reader.GetInt32(3) == 1;
+                var hasDefault = !reader.IsDBNull(4);
+                if (notNull && !hasDefault)
+                    columns.Add((reader.GetString(1), reader.GetString(2)));
+            }
+        }
+
+        using var insert = connection.CreateCommand();
+        var values = new List<string>();
+        foreach (var (column, type) in columns)
+        {
+            var parameter = insert.CreateParameter();
+            parameter.ParameterName = "$" + column;
+            parameter.Value = column switch
+            {
+                "Id" => id.ToString().ToUpperInvariant(),
+                "Name" => name,
+                _ when type.Equals("TEXT", StringComparison.OrdinalIgnoreCase) => column is "Flags" or "EngineSettings" ? "{}" : "",
+                _ => 0,
+            };
+            insert.Parameters.Add(parameter);
+            values.Add(parameter.ParameterName);
+        }
+        insert.CommandText = $"INSERT INTO ModelPresets ({string.Join(", ", columns.Select(c => c.Name))}) VALUES ({string.Join(", ", values)})";
+        await insert.ExecuteNonQueryAsync();
     }
 }

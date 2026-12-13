@@ -50,7 +50,7 @@ public class GatewaySettings
     /// <see cref="ContextUsageQueueThresholdPercent"/> and it already has at least one request
     /// in flight. This lets in-flight work finish and free context before more is admitted.
     /// Off by default (unchanged behaviour). Requires the server's <c>/metrics</c> endpoint,
-    /// which the router always enables.
+    /// which the router enables unless the preset turns it off.
     /// </summary>
     public bool ContextAwareQueuing { get; set; } = false;
 
