@@ -218,6 +218,29 @@ public class RoutingEngineFallbackTests : IDisposable
     }
 
     [Fact]
+    public async Task Mapping_ResolvesToItsCurrentTarget()
+    {
+        var s1 = Server("s1", ServerStatus.Running);
+        var s2 = Server("s2", ServerStatus.Running);
+        var oldModel = Preset("old", s1);
+        var newModel = Preset("new", s2);
+        Load(s1, oldModel);
+        Load(s2, newModel);
+        var mapping = new ModelMapping { Name = "Default", PresetId = oldModel.Id };
+        _context.ModelMappings.Add(mapping);
+        _context.SaveChanges();
+
+        using (var before = await Engine().RouteAsync(new RouteRequest { ModelName = "default" }))
+            Assert.Equal(s1.Id, before?.Server.Id);
+
+        mapping.PresetId = newModel.Id;
+        _context.SaveChanges();
+
+        using var after = await Engine().RouteAsync(new RouteRequest { ModelName = "Default" });
+        Assert.Equal(s2.Id, after?.Server.Id);
+    }
+
+    [Fact]
     public async Task ChatRequest_ForImagePreset_IsRejected()
     {
         var sd = Server("sd", ServerStatus.Running, engine: ServerEngine.StableDiffusionCpp);

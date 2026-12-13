@@ -17,6 +17,7 @@ public static class PresetViewModelMapper
         viewModel.FallbackPresetId = preset.FallbackPresetId;
         viewModel.MemoryEstimateMb = preset.MemoryEstimateMb;
         viewModel.KeepLoaded = preset.KeepLoaded;
+        viewModel.HideFromModelList = preset.HideFromModelList;
         viewModel.ModelId = preset.ModelId;
         viewModel.EngineSettings = new Dictionary<string, string>(preset.EngineSettings);
         // Only show the raw path in the manual-override field when there's no registry link —
@@ -210,6 +211,7 @@ public static class PresetViewModelMapper
         entity.FallbackPresetId = viewModel.FallbackPresetId;
         entity.MemoryEstimateMb = viewModel.MemoryEstimateMb is > 0 ? viewModel.MemoryEstimateMb : null;
         entity.KeepLoaded = viewModel.KeepLoaded;
+        entity.HideFromModelList = viewModel.HideFromModelList;
         // Blank means "the engine's default": only settings actually set are stored.
         entity.EngineSettings = viewModel.EngineSettings
             .Where(kv => !string.IsNullOrWhiteSpace(kv.Value))

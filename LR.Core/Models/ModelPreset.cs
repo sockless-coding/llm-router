@@ -32,6 +32,14 @@ public class ModelPreset
     public string? Aliases { get; set; }
 
     /// <summary>
+    /// Leaves this preset out of client model listings (<c>/v1/models</c>,
+    /// <c>/v1/models/capabilities</c>, <c>/api/tags</c>). A hidden preset still answers requests
+    /// that name it (directly, by alias, or through a <see cref="ModelMapping"/>), so it can sit
+    /// behind a mapping without cluttering client model pickers.
+    /// </summary>
+    public bool HideFromModelList { get; set; }
+
+    /// <summary>
     /// Preset to serve this preset's requests when its server is errored or gone, or when it is
     /// at capacity and the fallback is already loaded with a free slot. Fallbacks chain (the
     /// fallback's own fallback is tried next). Deliberately not a foreign key: deleting the

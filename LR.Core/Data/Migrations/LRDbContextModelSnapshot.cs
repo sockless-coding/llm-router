@@ -15,7 +15,7 @@ partial class LRDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213073716_AddLlamaCppB13101Settings";
+    public override string LastMigrationId => "20261213102540_AddModelMappingsAndHiddenPresets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -652,6 +652,39 @@ partial class LRDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ModelLibrarySettings");
             });
 
+        modelBuilder.Entity("LR.Core.Models.ModelMapping", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(512)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.Property<Guid>("PresetId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("ModelMappings");
+            });
+
         modelBuilder.Entity("LR.Core.Models.ModelPreset", b =>
             {
                 b.Property<Guid>("Id")
@@ -859,6 +892,9 @@ partial class LRDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("REAL");
 
                 b.Property<int?>("GpuLayers")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("HideFromModelList")
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("Host")

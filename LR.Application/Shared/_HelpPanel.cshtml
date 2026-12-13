@@ -94,6 +94,8 @@
         </ul>
         <h3 class="@h">Routing features</h3>
         <ul class="@ul">
+            <li><strong>Model mappings</strong> (top of the Presets page): stable names like <code>Default</code> that point at a preset. Clients use the mapping; when a better model arrives you change its preset here instead of reconfiguring every client.</li>
+            <li><strong>Hide from model list</strong>: keeps a preset out of <code>/v1/models</code> and <code>/api/tags</code>. It still answers requests by name and through mappings.</li>
             <li><strong>Aliases</strong>: extra names (with <code>*</code> wildcards, e.g. <code>gpt-4o</code>, <code>claude-*</code>) for clients with hard-coded model ids.</li>
             <li><strong>Fallback preset</strong>: serves when this preset's server is down, or takes overflow when it's busy.</li>
             <li>Test a preset in the <a class="@a" href="/Features/Playground/Index">Playground</a>; it shows tokens/s and time to first token.</li>

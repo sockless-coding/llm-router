@@ -20,6 +20,83 @@
     </a>
 </div>
 
+@if (Model.AllPresets.Any())
+{
+    var inp = "text-sm rounded-md px-2 py-1.5 border bg-cyber-bg-dark text-text-primary border-gray-600/40 focus:outline-none focus:border-neon-cyan/50";
+    <section id="model-mappings" class="mb-8 bg-cyber-card rounded-xl p-5 border border-neon-cyan/10" aria-labelledby="mappings-heading">
+        <div class="mb-3">
+            <h2 id="mappings-heading" class="text-base font-semibold text-text-primary">Model mappings</h2>
+            <p class="text-sm text-text-secondary mt-1">
+                Stable model names for clients, such as <code>Default</code> or <code>coder</code>, each pointing at a preset.
+                Point a client at a mapping once. When a better model comes out, change the mapping's preset here and every client follows.
+                Mappings are listed first in <code>/v1/models</code> and <code>/api/tags</code>. An API key can use a mapping if it's allowed the mapping's preset.
+            </p>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm" id="mappings-table">
+                <thead>
+                    <tr class="text-left text-xs text-text-secondary">
+                        <th scope="col" class="py-1 pr-2 font-medium">Name clients request</th>
+                        <th scope="col" class="py-1 pr-2 font-medium">Served by preset</th>
+                        <th scope="col" class="py-1 pr-2 font-medium">Note</th>
+                        <th scope="col" class="py-1 font-medium"><span class="sr-only">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var mapping in Model.Mappings)
+                    {
+                        var target = Model.AllPresets.FirstOrDefault(p => p.Id == mapping.PresetId);
+                        <tr data-mapping-id="@mapping.Id" class="border-t border-gray-700/50">
+                            <td class="py-2 pr-2"><input name="name" value="@mapping.Name" aria-label="Mapping name" class="@inp font-mono w-full min-w-32" oninput="markDirty(this)" /></td>
+                            <td class="py-2 pr-2">
+                                <select name="presetId" aria-label="Preset serving @mapping.Name" class="@inp w-full min-w-48" onchange="saveMapping(this)">
+                                    @if (target is null)
+                                    {
+                                        <option value="" selected>— Preset deleted, pick another —</option>
+                                    }
+                                    @foreach (var p in Model.AllPresets)
+                                    {
+                                        var server = Model.Servers.FirstOrDefault(s => s.Id == p.ServerInstanceId)?.Name ?? "unknown server";
+                                        <option value="@p.Id" selected="@(p.Id == mapping.PresetId)">@p.Name (@server)</option>
+                                    }
+                                </select>
+                                @if (target is null)
+                                {
+                                    <p class="text-xs text-neon-red mt-1">Its preset was deleted, so requests for this name fail until you pick one.</p>
+                                }
+                            </td>
+                            <td class="py-2 pr-2"><input name="description" value="@mapping.Description" aria-label="Note for @mapping.Name" placeholder="Optional" class="@inp w-full min-w-32" oninput="markDirty(this)" /></td>
+                            <td class="py-2 whitespace-nowrap">
+                                <button type="button" onclick="saveMapping(this)" data-save class="hidden text-xs px-3 py-1.5 rounded-md bg-neon-cyan/10 text-neon-cyan hover:bg-neon-cyan/20 transition-all font-medium">Save</button>
+                                <button type="button" onclick="deleteMapping('@mapping.Id', this)" data-name="@mapping.Name" class="text-xs px-3 py-1.5 rounded-md bg-red-500/10 text-neon-red hover:bg-red-500/20 transition-all font-medium">Delete</button>
+                                <span role="status" class="text-xs ml-1" data-status></span>
+                            </td>
+                        </tr>
+                    }
+                    <tr data-mapping-id="" class="border-t border-gray-700/50">
+                        <td class="py-2 pr-2"><input name="name" placeholder="e.g. Default" aria-label="New mapping name" class="@inp font-mono w-full min-w-32" /></td>
+                        <td class="py-2 pr-2">
+                            <select name="presetId" aria-label="Preset serving the new mapping" class="@inp w-full min-w-48">
+                                @foreach (var p in Model.AllPresets)
+                                {
+                                    var server = Model.Servers.FirstOrDefault(s => s.Id == p.ServerInstanceId)?.Name ?? "unknown server";
+                                    <option value="@p.Id">@p.Name (@server)</option>
+                                }
+                            </select>
+                        </td>
+                        <td class="py-2 pr-2"><input name="description" placeholder="Optional" aria-label="Note for the new mapping" class="@inp w-full min-w-32" /></td>
+                        <td class="py-2 whitespace-nowrap">
+                            <button type="button" onclick="saveMapping(this)" class="text-xs px-3 py-1.5 rounded-md bg-neon-magenta/10 text-neon-magenta hover:bg-neon-magenta/20 transition-all font-medium">Add mapping</button>
+                            <span role="status" class="text-xs ml-1" data-status></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
 @if (!Model.Presets.Any())
 {
     <div class="text-center py-16 bg-cyber-card rounded-xl border border-neon-cyan/10">
@@ -67,9 +144,23 @@ else
                     }
                 </div>
 
-                @if (isActivePreset && isRunning)
+                @{ var exposedAs = Model.Mappings.Where(m => m.PresetId == preset.Id).Select(m => m.Name).ToList(); }
+                @if ((isActivePreset && isRunning) || preset.HideFromModelList || exposedAs.Count > 0)
                 {
-                    <span class="inline-block mb-3 text-xs px-2 py-0.5 rounded bg-neon-green/10 text-neon-green border border-neon-green/20">Active &amp; Running</span>
+                    <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                        @if (isActivePreset && isRunning)
+                        {
+                            <span class="text-xs px-2 py-0.5 rounded bg-neon-green/10 text-neon-green border border-neon-green/20">Active &amp; Running</span>
+                        }
+                        @if (preset.HideFromModelList)
+                        {
+                            <span class="text-xs px-2 py-0.5 rounded bg-gray-500/10 text-text-secondary border border-gray-500/30" title="Not listed by /v1/models or /api/tags; requests that name it still work">Hidden from model list</span>
+                        }
+                        @foreach (var name in exposedAs)
+                        {
+                            <span class="text-xs px-2 py-0.5 rounded bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/20 font-mono" title="Model mapping served by this preset">@name</span>
+                        }
+                    </div>
                 }
 
                 <div class="space-y-1 text-sm text-text-primary">
@@ -113,7 +204,12 @@ else
                        class="text-xs px-3 py-1.5 rounded-md bg-neon-magenta/10 text-neon-magenta hover:bg-neon-magenta/20 transition-all font-medium">
                         Edit
                     </a>
-                    <button type="button" onclick="deletePreset('@preset.Id', '@preset.Name')"
+                    <button type="button" onclick="toggleHidden('@preset.Id')"
+                            class="text-xs px-3 py-1.5 rounded-md bg-gray-500/10 text-text-secondary hover:bg-gray-500/20 transition-all font-medium"
+                            title="@(preset.HideFromModelList ? "List this preset in /v1/models and /api/tags again" : "Leave this preset out of /v1/models and /api/tags; requests that name it still work")">
+                        @(preset.HideFromModelList ? "Show in model list" : "Hide from model list")
+                    </button>
+                    <button type="button" onclick="deletePreset('@preset.Id', '@preset.Name', this.dataset.mappings)" data-mappings="@string.Join(", ", exposedAs)"
                             class="text-xs px-3 py-1.5 rounded-md bg-red-500/10 text-neon-red hover:bg-red-500/20 transition-all font-medium">
                         Delete
                     </button>
@@ -144,8 +240,58 @@ async function startPreset(presetId, name) {
     }
 }
 
-async function deletePreset(id, name) {
-    if (!confirm(`Delete preset "${name}"? This cannot be undone.`)) return;
+function csrfToken() {
+    return document.querySelector('#csrf-form input[name="__RequestVerificationToken"]')?.value || '';
+}
+
+function markDirty(el) {
+    el.closest('tr').querySelector('[data-save]')?.classList.remove('hidden');
+}
+
+async function saveMapping(el) {
+    const row = el.closest('tr');
+    const status = row.querySelector('[data-status]');
+    const presetId = row.querySelector('[name="presetId"]').value;
+    if (!presetId) return;
+    const form = new FormData();
+    const id = row.dataset.mappingId;
+    if (id) form.append('id', id);
+    form.append('name', row.querySelector('[name="name"]').value);
+    form.append('presetId', presetId);
+    form.append('description', row.querySelector('[name="description"]').value);
+    status.className = 'text-xs ml-1 text-text-secondary';
+    status.textContent = 'Saving…';
+    try {
+        const resp = await fetch('/Features/Presets/Index?handler=SaveMapping', { method: 'POST', body: form, headers: { 'RequestVerificationToken': csrfToken() } });
+        if (resp.ok) {
+            location.reload();
+            return;
+        }
+        const result = await resp.json().catch(() => ({}));
+        status.className = 'text-xs ml-1 text-neon-red';
+        status.textContent = result.message || 'Save failed.';
+    } catch (e) {
+        status.className = 'text-xs ml-1 text-neon-red';
+        status.textContent = 'Save failed: ' + e.message;
+    }
+}
+
+async function deleteMapping(id, button) {
+    if (!confirm(`Delete mapping "${button.dataset.name}"? Clients requesting it will get "model not found".`)) return;
+    const resp = await fetch(`/Features/Presets/Index?handler=DeleteMapping&id=${id}`, { method: 'POST', headers: { 'RequestVerificationToken': csrfToken() } });
+    if (resp.ok) location.reload();
+    else alert('Delete failed.');
+}
+
+async function toggleHidden(id) {
+    const resp = await fetch(`/Features/Presets/Index?handler=ToggleHidden&id=${id}`, { method: 'POST', headers: { 'RequestVerificationToken': csrfToken() } });
+    if (resp.ok) location.reload();
+    else alert('Could not change the preset.');
+}
+
+async function deletePreset(id, name, mappings) {
+    const warning = mappings ? `\n\nThese model mappings point at it and will stop working until you retarget them: ${mappings}.` : '';
+    if (!confirm(`Delete preset "${name}"? This cannot be undone.${warning}`)) return;
     const token = document.querySelector('#csrf-form input[name="__RequestVerificationToken"]')?.value || '';
     try {
         const resp = await fetch(`/Features/Presets/Index?handler=Delete&id=${id}`, { method: 'POST', headers: { 'RequestVerificationToken': token } });

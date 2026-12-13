@@ -9,6 +9,7 @@ namespace LR.Application.Pages.Features.Presets;
 public class PresetCreateModel : PageModel, IPresetFormPageModel
 {
     private readonly IPresetManager _presetManager;
+    private readonly IModelMappingManager _mappings;
     private readonly IServerManager _serverManager;
     private readonly IModelLibrary _modelLibrary;
     private readonly IChatTemplateVariableExtractor _templateVariableExtractor;
@@ -29,10 +30,11 @@ public class PresetCreateModel : PageModel, IPresetFormPageModel
     /// <summary>What to tell the user about the vLLM recipe the form was filled in from (<c>?vllmRecipe=</c>).</summary>
     public IReadOnlyList<string> StartingRecipeWarnings { get; private set; } = [];
 
-    public PresetCreateModel(IPresetManager presetManager, IServerManager serverManager, IModelLibrary modelLibrary, IChatTemplateVariableExtractor templateVariableExtractor, IVllmModelLibrary vllmLibrary)
+    public PresetCreateModel(IPresetManager presetManager, IModelMappingManager mappings, IServerManager serverManager, IModelLibrary modelLibrary, IChatTemplateVariableExtractor templateVariableExtractor, IVllmModelLibrary vllmLibrary)
     {
         _vllmLibrary = vllmLibrary;
         _presetManager = presetManager;
+        _mappings = mappings;
         _serverManager = serverManager;
         _modelLibrary = modelLibrary;
         _templateVariableExtractor = templateVariableExtractor;
@@ -117,8 +119,14 @@ public class PresetCreateModel : PageModel, IPresetFormPageModel
         if (await PresetPreview.FindMachineMismatchAsync(ViewModel, _serverManager, _modelLibrary) is { } mismatch)
             ModelState.AddModelError("ViewModel.ModelId", mismatch);
 
+        var mappingNames = (await _mappings.GetAllAsync()).Select(m => m.Name).ToList();
+        if (mappingNames.Any(m => string.Equals(m, ViewModel.Name?.Trim(), StringComparison.OrdinalIgnoreCase)))
+            ModelState.AddModelError("ViewModel.Name", $"'{ViewModel.Name}' is already a model mapping's name. Rename or delete the mapping first.");
+
         foreach (var alias in ModelAliasMatcher.ParseAliases(ViewModel.Aliases))
         {
+            if (mappingNames.Any(m => string.Equals(m, alias, StringComparison.OrdinalIgnoreCase)))
+                ModelState.AddModelError("ViewModel.Aliases", $"'{alias}' is a model mapping's name, so the alias would never match.");
             if (_presetManager.GetAllPresets().Any(p => p.Name == alias))
                 ModelState.AddModelError("ViewModel.Aliases", $"'{alias}' is already another preset's name, so the alias would never match.");
         }

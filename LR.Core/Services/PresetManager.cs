@@ -29,7 +29,9 @@ public class PresetManager : IPresetManager
     }
 
     public ModelPreset? FindByModelName(string? modelName) =>
-        ModelAliasMatcher.Resolve(GetAllPresets(), modelName);
+        string.IsNullOrWhiteSpace(modelName)
+            ? null
+            : ModelAliasMatcher.Resolve(GetAllPresets(), _context.ModelMappings.AsNoTracking().ToList(), modelName);
 
     /// <summary>
     /// Gets all presets across all server instances (async).

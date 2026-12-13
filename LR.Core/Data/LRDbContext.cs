@@ -11,6 +11,7 @@ public class LRDbContext : DbContext
     public DbSet<Models.ServerInstance> ServerInstances => Set<Models.ServerInstance>();
     public DbSet<Models.BackendConfig> BackendConfigs => Set<Models.BackendConfig>();
     public DbSet<Models.ModelPreset> ModelPresets => Set<Models.ModelPreset>();
+    public DbSet<Models.ModelMapping> ModelMappings => Set<Models.ModelMapping>();
     public DbSet<Models.RoutingRule> RoutingRules => Set<Models.RoutingRule>();
     public DbSet<Models.ModelStatistics> ModelStatistics => Set<Models.ModelStatistics>();
     public DbSet<Models.ServerLog> ServerLogs => Set<Models.ServerLog>();
@@ -192,6 +193,13 @@ public class LRDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(p => p.MmprojId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Model mappings: names are matched case-insensitively, so they are unique that way too.
+        modelBuilder.Entity<Models.ModelMapping>(entity =>
+        {
+            entity.Property(e => e.Name).UseCollation("NOCASE");
+            entity.HasIndex(e => e.Name).IsUnique();
         });
 
         // LocalModel configurations

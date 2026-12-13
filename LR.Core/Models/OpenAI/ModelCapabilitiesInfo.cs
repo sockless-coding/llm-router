@@ -19,6 +19,15 @@ public class ModelCapabilitiesInfo
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>
+    /// For a model mapping (e.g. <c>Default</c>), the preset currently serving it — lets a client
+    /// show "Default → qwen3-27b" and notice when the target changes. Absent for presets listed
+    /// under their own name.
+    /// </summary>
+    [JsonPropertyName("preset")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Preset { get; set; }
+
     /// <summary>Total context window in tokens (prompt + completion).</summary>
     [JsonPropertyName("context_length")]
     public int ContextLength { get; set; }

@@ -19,6 +19,8 @@ public class PresetViewModel
 
     public bool KeepLoaded { get; set; }
 
+    public bool HideFromModelList { get; set; }
+
     /// <summary>
     /// Selected model from the registry. When set, this takes precedence over
     /// <see cref="ModelPath"/> — see <c>PresetManager.ApplyLinkedModelAsync</c>.

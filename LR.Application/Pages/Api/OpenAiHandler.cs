@@ -24,6 +24,7 @@ public class OpenAiHandler : IProtocolHandler
     private readonly ILogger<OpenAiHandler> _logger;
     private readonly IServerManager _serverManager;
     private readonly IPresetManager _presetManager;
+    private readonly IModelMappingManager _mappings;
     private readonly IRoutingEngine _routingEngine;
     private readonly IRequestQueueService _queue;
     private readonly IStatisticsService _statisticsService;
@@ -41,6 +42,7 @@ public class OpenAiHandler : IProtocolHandler
         ILogger<OpenAiHandler> logger,
         IServerManager serverManager,
         IPresetManager presetManager,
+        IModelMappingManager mappings,
         IRoutingEngine routingEngine,
         IRequestQueueService queue,
         IStatisticsService statisticsService,
@@ -54,6 +56,7 @@ public class OpenAiHandler : IProtocolHandler
         _logger = logger;
         _serverManager = serverManager;
         _presetManager = presetManager;
+        _mappings = mappings;
         _routingEngine = routingEngine;
         _queue = queue;
         _statisticsService = statisticsService;
@@ -67,10 +70,10 @@ public class OpenAiHandler : IProtocolHandler
 
     public async Task<object> HandleListModelsAsync()
     {
-        var presets = await _presetManager.GetAllPresetsAsync();
-        var models = _apiKeyContext.FilterAllowed(presets).Select(p => new ModelInfo
+        var presets = _apiKeyContext.FilterAllowed(await _presetManager.GetAllPresetsAsync());
+        var models = ExposedModels.Build(presets, await _mappings.GetAllAsync()).Select(m => new ModelInfo
         {
-            Id = p.Name,
+            Id = m.Name,
             Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             OwnedBy = "local"
         }).ToList();
@@ -90,15 +93,16 @@ public class OpenAiHandler : IProtocolHandler
         var instances = await _serverManager.GetAllInstancesAsync();
         var presets = (await _presetManager.GetAllPresetsAsync()).ForChat(instances, _engines);
         var instancesById = instances.ToDictionary(i => i.Id);
-        var models = _apiKeyContext.FilterAllowed(presets)
-            .Select(p => BuildCapabilities(p, instancesById.GetValueOrDefault(p.ServerInstanceId)))
+        var models = ExposedModels.Build(_apiKeyContext.FilterAllowed(presets), await _mappings.GetAllAsync())
+            .Select(m => BuildCapabilities(m, instancesById.GetValueOrDefault(m.Preset.ServerInstanceId)))
             .ToList();
 
         return new { data = models };
     }
 
-    private ModelCapabilitiesInfo BuildCapabilities(ModelPreset preset, ServerInstance? instance)
+    private ModelCapabilitiesInfo BuildCapabilities(ExposedModel exposed, ServerInstance? instance)
     {
+        var preset = exposed.Preset;
         var loadState = PresetLoadState.Of(instance, preset.Id);
 
         // When the preset's server is running, its live /props modalities are the most accurate
@@ -120,8 +124,9 @@ public class OpenAiHandler : IProtocolHandler
 
         return new ModelCapabilitiesInfo
         {
-            Id = preset.Name,
-            Name = preset.Name,
+            Id = exposed.Name,
+            Name = exposed.Name,
+            Preset = exposed.Mapping is null ? null : preset.Name,
             ContextLength = contextLength,
             MaxOutputTokens = maxOutputTokens,
             // Prefer the running server's declared modalities; else a projector must be
@@ -608,9 +613,8 @@ public class OpenAiHandler : IProtocolHandler
 
     private RouteRequest BuildRouteRequest(ChatCompletionRequest request)
     {
-        // Find preset matching the model name
-        var presets = _presetManager.GetAllPresets();
-        var preset = ModelAliasMatcher.Resolve(presets, request.Model);
+        // Find the preset the model name (preset name, mapping or alias) resolves to
+        var preset = _presetManager.FindByModelName(request.Model);
 
         // llama.cpp (like OpenAI) only includes token usage in the SSE stream when
         // stream_options.include_usage is set. Force it on so usage/stats are always

@@ -65,4 +65,34 @@ public class ModelAliasMatcherTests
         Assert.Null(ModelAliasMatcher.Resolve([Preset("p", "x")], " "));
         Assert.Null(ModelAliasMatcher.Resolve([Preset("p", "x")], "y"));
     }
+
+    [Fact]
+    public void Mapping_ResolvesToTarget_CaseInsensitive()
+    {
+        var qwen = Preset("qwen3-27b");
+        ModelMapping[] mappings = [new() { Name = "Default", PresetId = qwen.Id }];
+
+        Assert.Same(qwen, ModelAliasMatcher.Resolve([Preset("llama"), qwen], mappings, "default"));
+    }
+
+    [Fact]
+    public void PresetName_BeatsMapping_AndMapping_BeatsAlias()
+    {
+        var named = Preset("Default");
+        var target = Preset("target");
+        var aliased = Preset("aliased", "coder");
+        ModelMapping[] mappings = [new() { Name = "Default", PresetId = target.Id }, new() { Name = "coder", PresetId = target.Id }];
+
+        Assert.Same(named, ModelAliasMatcher.Resolve([named, target, aliased], mappings, "Default"));
+        Assert.Same(target, ModelAliasMatcher.Resolve([named, target, aliased], mappings, "coder"));
+    }
+
+    [Fact]
+    public void Mapping_ToDeletedPreset_ResolvesToNothing_NotAnAlias()
+    {
+        var aliased = Preset("aliased", "default");
+        ModelMapping[] mappings = [new() { Name = "Default", PresetId = Guid.NewGuid() }];
+
+        Assert.Null(ModelAliasMatcher.Resolve([aliased], mappings, "Default"));
+    }
 }
