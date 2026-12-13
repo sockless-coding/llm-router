@@ -65,6 +65,7 @@ builder.Services.AddSingleton<ProviderRegistry>();
 // Core services (Scoped — need DbContext access per request)
 builder.Services.AddScoped<IServerManager, ServerManager>();
 builder.Services.AddScoped<IPresetManager, PresetManager>();
+builder.Services.AddScoped<IModelMappingManager, ModelMappingManager>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<SetupProgressService>();
 

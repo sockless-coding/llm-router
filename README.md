@@ -26,6 +26,7 @@ LLM Router provides a unified interface to route requests across these heterogen
 - **Tool / function calling** — Passes OpenAI-style `tools`/`tool_choice` through to llama.cpp backends and translates the resulting tool calls back into Chat Completions or Responses API shapes.
 - **OpenAI Responses API** — Stateful `/v1/responses` support (create, retrieve, delete, cancel) built on top of the same Chat Completions plumbing, with stored conversation state.
 - **Smart routing** — Priority-ordered routing rules, preset/model affinity (auto-start or restart the server that owns a preset), and round-robin fallback across healthy instances.
+- **Model mappings & hidden presets** — Stable model names such as `Default` or `coder`, each pointing at a preset you can swap in the router. Clients keep requesting `Default` when you move it to a newer model. Mappings are listed first by `/v1/models` and `/api/tags`, and presets can be hidden from those listings while still serving requests by name and through mappings. Names resolve in this order: preset name, mapping, alias, wildcard alias. An API key may use a mapping when it's allowed the mapping's current preset.
 - **Model aliases & fallback presets** — Extra names per preset (with `*` wildcards, e.g. `gpt-4o` or `claude-*`) for clients with hardcoded model ids, plus a fallback preset chain. The fallback serves when a preset's server is errored, and takes overflow when the preset is at capacity and the fallback is already loaded.
 - **Memory groups & idle unload** — Servers sharing a GPU form a group with a VRAM budget. Before a model loads, the least-recently-used idle servers in the group are stopped until its estimated footprint fits. Servers can also unload after N idle minutes.
 - **Image generation** — OpenAI `/v1/images/generations`, served by stable-diffusion.cpp presets with the same routing, fallbacks, memory groups, idle unload and queueing as chat. See [Image generation](#image-generation-stable-diffusioncpp).
@@ -103,6 +104,8 @@ flowchart TB
 | Claude | `POST /v1/messages` |
 | Ollama | `POST /api/chat`, `POST /api/generate`, `GET /api/tags`, `POST /api/show`, `POST /api/embed`, `POST /api/embeddings`, `GET /api/ps`, `GET /api/version` |
 | Misc | `GET /health`; SignalR hubs `/serverHub` and `/modelDownloadHub` for live UI updates |
+
+Model listings (`/v1/models`, `/v1/models/capabilities`, `/api/tags`) show the model mappings, then the presets not marked **Hide from model list**. A mapping's `/v1/models/capabilities` entry carries the preset currently serving it in `preset`.
 
 Protocols are toggled via `Gateway:EnabledProtocols` in configuration (`/v1/systemone` is served with the OpenAI endpoints). Only `"function"`-type tools are supported for tool calling and the Responses API — OpenAI's built-in tools (web search, file search, code interpreter, computer use, image generation, MCP) and the Conversations API are not implemented.
 

@@ -208,7 +208,7 @@ public class RoutingEngine : IRoutingEngine
 
     /// <summary>
     /// Resolves the ModelPreset a request targets, preferring an explicit PresetId and
-    /// falling back to a case-sensitive model name lookup. Returns null if the request
+    /// falling back to a model name lookup (preset name, mapping, alias). Returns null if the request
     /// doesn't map to any known preset.
     /// </summary>
     private async Task<ModelPreset?> ResolveTargetPresetAsync(RouteRequest request, CancellationToken cancellationToken)
@@ -221,7 +221,10 @@ public class RoutingEngine : IRoutingEngine
         }
 
         if (!string.IsNullOrWhiteSpace(request.ModelName))
-            return ModelAliasMatcher.Resolve(await _context.ModelPresets.ToListAsync(cancellationToken), request.ModelName);
+            return ModelAliasMatcher.Resolve(
+                await _context.ModelPresets.ToListAsync(cancellationToken),
+                await _context.ModelMappings.AsNoTracking().ToListAsync(cancellationToken),
+                request.ModelName);
 
         return null;
     }

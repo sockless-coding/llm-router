@@ -53,7 +53,7 @@ public interface IPresetManager
     IReadOnlyList<ModelPreset> GetAllPresets();
 
     /// <summary>
-    /// Resolves a client-requested model name to a preset by name or alias
+    /// Resolves a client-requested model name to a preset by name, model mapping or alias
     /// (see <see cref="LR.Core.Services.ModelAliasMatcher"/>). Null if nothing matches.
     /// </summary>
     ModelPreset? FindByModelName(string? modelName);

@@ -21,6 +21,7 @@ public class OllamaHandler : IProtocolHandler
 {
     private readonly IServerManager _serverManager;
     private readonly IPresetManager _presetManager;
+    private readonly IModelMappingManager _mappings;
     private readonly IRoutingEngine _routingEngine;
     private readonly IRequestQueueService _queue;
     private readonly IStatisticsService _statisticsService;
@@ -39,6 +40,7 @@ public class OllamaHandler : IProtocolHandler
     public OllamaHandler(
         IServerManager serverManager,
         IPresetManager presetManager,
+        IModelMappingManager mappings,
         IRoutingEngine routingEngine,
         IRequestQueueService queue,
         IStatisticsService statisticsService,
@@ -53,6 +55,7 @@ public class OllamaHandler : IProtocolHandler
     {
         _serverManager = serverManager;
         _presetManager = presetManager;
+        _mappings = mappings;
         _routingEngine = routingEngine;
         _queue = queue;
         _statisticsService = statisticsService;
@@ -71,8 +74,9 @@ public class OllamaHandler : IProtocolHandler
         // Ollama has no image models — only chat presets are listed.
         var presets = (await _presetManager.GetAllPresetsAsync())
             .ForChat(await _serverManager.GetAllInstancesAsync(), _engines);
-        var models = _apiKeyContext.FilterAllowed(presets).Select(p =>
+        var models = ExposedModels.Build(_apiKeyContext.FilterAllowed(presets), await _mappings.GetAllAsync()).Select(m =>
         {
+            var p = m.Preset;
             var architecture = p.GgufArchitecture ?? "llama";
 
             // Infer capabilities from architecture and chat template — mirrors HandleShowModelAsync so
@@ -96,8 +100,8 @@ public class OllamaHandler : IProtocolHandler
 
             return new
             {
-                name = p.Name,
-                model = p.Name,
+                name = m.Name,
+                model = m.Name,
                 size = modelSize,
                 digest = string.Empty,
                 modified_at = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
@@ -126,8 +130,7 @@ public class OllamaHandler : IProtocolHandler
 
     public async Task<object> HandleShowModelAsync(string modelName)
     {
-        var presets = await _presetManager.GetAllPresetsAsync();
-        var preset = ModelAliasMatcher.Resolve(presets, modelName);
+        var preset = _presetManager.FindByModelName(modelName);
         if (preset is null || !_apiKeyContext.IsModelAllowed(preset.Id))
             return Microsoft.AspNetCore.Http.Results.NotFound($"Model '{modelName}' not found");
 
@@ -774,9 +777,8 @@ public class OllamaHandler : IProtocolHandler
 
     private RouteRequest BuildRouteRequest(ChatRequest ollamaRequest)
     {
-        // Find preset matching the model name
-        var presets = _presetManager.GetAllPresets();
-        var preset = ModelAliasMatcher.Resolve(presets, ollamaRequest.Model);
+        // Find the preset the model name (preset name, mapping or alias) resolves to
+        var preset = _presetManager.FindByModelName(ollamaRequest.Model);
 
         // Convert Ollama ChatRequest to OpenAI-compatible format for backend providers
         var openAiRequest = new ChatCompletionRequest
@@ -931,9 +933,8 @@ public class OllamaHandler : IProtocolHandler
     /// </summary>
     private RouteRequest BuildRouteRequestFromGenerate(GenerateRequest generateRequest)
     {
-        // Find preset matching the model name
-        var presets = _presetManager.GetAllPresets();
-        var preset = ModelAliasMatcher.Resolve(presets, generateRequest.Model);
+        // Find the preset the model name (preset name, mapping or alias) resolves to
+        var preset = _presetManager.FindByModelName(generateRequest.Model);
 
         // Convert generate request to OpenAI chat format (single user message with prompt)
         var messages = new List<LR.Core.Models.OpenAI.ChatMessage>();

@@ -1614,6 +1614,16 @@
                         <span asp-validation-for="ViewModel.Aliases" class="text-xs text-red-400"></span>
                     </div>
                     <div>
+                        <label class="flex items-center gap-2 text-sm font-medium text-text-secondary">
+                            <input asp-for="ViewModel.HideFromModelList" type="checkbox" class="rounded border-gray-600/30 bg-cyber-bg-dark text-neon-magenta focus:ring-neon-magenta/30" />
+                            Hide from model list
+                        </label>
+                        <p class="text-xs text-text-secondary mt-1">
+                            Leaves this preset out of <code>/v1/models</code> and <code>/api/tags</code>, so client model pickers only show what you want them to.
+                            Requests that name it still work, and a <a href="/Features/Presets/Index#model-mappings" class="text-neon-cyan hover:underline">model mapping</a> can still point at it.
+                        </p>
+                    </div>
+                    <div>
                         <label asp-for="ViewModel.FallbackPresetId" class="block text-sm font-medium text-text-secondary mb-1">Fallback preset</label>
                         <select asp-for="ViewModel.FallbackPresetId" class="@selCls">
                             <option value="">— None —</option>

@@ -81,8 +81,9 @@ public class ConnectModel : PageModel
         var servers = _serverManager.GetAllInstances();
 
         var chat = presets.ForChat(servers, _engines).Where(p => p.Embeddings != true).ToList();
-        ChatModelIds = chat.Select(p => p.Name)
-            .Concat(chat.SelectMany(p => ModelAliasMatcher.ParseAliases(p.Aliases)).Where(a => !a.Contains('*')))
+        var mappings = await _db.ModelMappings.AsNoTracking().ToListAsync();
+        ChatModelIds = ExposedModels.Build(chat, mappings).Select(m => m.Name)
+            .Concat(chat.Where(p => !p.HideFromModelList).SelectMany(p => ModelAliasMatcher.ParseAliases(p.Aliases)).Where(a => !a.Contains('*')))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         EmbeddingModelId = presets.FirstOrDefault(p => p.Embeddings == true)?.Name;

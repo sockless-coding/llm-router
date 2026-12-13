@@ -448,9 +448,8 @@ public class ClaudeHandler : IProtocolHandler
 
     private RouteRequest BuildRouteRequest(CreateMessageRequest request)
     {
-        // Find preset matching the model name
-        var presets = _presetManager.GetAllPresets();
-        var preset = ModelAliasMatcher.Resolve(presets, request.Model);
+        // Find the preset the model name (preset name, mapping or alias) resolves to
+        var preset = _presetManager.FindByModelName(request.Model);
 
         return new RouteRequest
         {

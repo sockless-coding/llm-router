@@ -251,6 +251,7 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
         var presets = await _db.ModelPresets.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
         var serverNames = await _db.ServerInstances.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         var names = presets.ToDictionary(p => p.Id, p => p.Name);
+        var mappings = await _db.ModelMappings.AsNoTracking().ToListAsync(ct);
 
         return presets.Select(p => new
         {
@@ -262,6 +263,8 @@ public sealed class AssistantToolbox : IAssistantToolExecutor
             context_size = p.ContextSize,
             gpu_layers = p.GpuLayers,
             aliases = p.Aliases,
+            hidden_from_model_list = p.HideFromModelList,
+            model_mappings = mappings.Where(m => m.PresetId == p.Id).Select(m => m.Name),
             fallback = p.FallbackPresetId is Guid f ? names.GetValueOrDefault(f) : null,
             keep_loaded = p.KeepLoaded,
             memory_estimate_mb = p.MemoryEstimateMb,
